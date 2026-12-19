@@ -9,7 +9,8 @@ export type RiskLevel = 'low' | 'medium' | 'high';
 export interface RiskInputs {
   maxDrawdown: number; // 0-1
   largestExposure: number; // 0-1, largest single non-quote token share
-  medianHoldSeconds: number | null;
+  /** Typical hold: the cost-weighted average from computePerformance. */
+  typicalHoldSeconds: number | null;
   tradeCount: number;
 }
 
@@ -20,7 +21,7 @@ export function riskLevel(i: RiskInputs): { level: RiskLevel; reasons: string[] 
   else if (i.maxDrawdown >= 0.2) medium.push('Max drawdown ≥ 20%');
   if (i.largestExposure >= 0.6) high.push('Single-token exposure ≥ 60%');
   else if (i.largestExposure >= 0.35) medium.push('Single-token exposure ≥ 35%');
-  if (i.medianHoldSeconds !== null && i.medianHoldSeconds < 600) high.push('Typical hold under 10 minutes');
+  if (i.typicalHoldSeconds !== null && i.typicalHoldSeconds < 600) high.push('Typical hold under 10 minutes');
   if (i.tradeCount < 30) medium.push('Fewer than 30 trades');
   if (high.length) return { level: 'high', reasons: high };
   if (medium.length) return { level: 'medium', reasons: medium };

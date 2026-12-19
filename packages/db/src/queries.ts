@@ -203,3 +203,12 @@ export async function listFollowsForUser(sql: Sql, userId: string): Promise<Foll
     where f.follower_id = ${userId} and f.status <> 'stopped'
     order by f.created_at desc`;
 }
+
+/** Last-90-day equity index per strategy, for marketplace sparklines. */
+export async function getRecentEquityByStrategy(sql: Sql): Promise<Map<string, number[]>> {
+  const rows = await sql<{ strategy_id: string; points: string[] }[]>`
+    select strategy_id, array_agg(equity_index order by ts) as points
+    from strategy_equity_points where ts > now() - interval '90 days'
+    group by strategy_id`;
+  return new Map(rows.map((r) => [r.strategy_id, r.points.map(Number)]));
+}

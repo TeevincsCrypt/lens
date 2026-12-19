@@ -68,7 +68,7 @@ wins:
 
 | Level | Any of |
 |---|---|
-| High | max drawdown ≥ 40 %, or largest single-token exposure ≥ 60 %, or median trade hold < 10 min |
+| High | max drawdown ≥ 40 %, or largest single-token exposure ≥ 60 %, or typical (cost-weighted average) hold < 10 min |
 | Medium | max drawdown ≥ 20 %, or largest exposure ≥ 35 %, or fewer than 30 trades |
 | Low | otherwise |
 

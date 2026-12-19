@@ -3,15 +3,15 @@ import { consistencyScore, riskLevel, verificationLabel } from '../src/scoring';
 
 describe('riskLevel', () => {
   it('is high when any high trigger fires', () => {
-    expect(riskLevel({ maxDrawdown: 0.45, largestExposure: 0.1, medianHoldSeconds: 86_400, tradeCount: 100 }).level).toBe('high');
-    expect(riskLevel({ maxDrawdown: 0.1, largestExposure: 0.1, medianHoldSeconds: 120, tradeCount: 100 }).level).toBe('high');
+    expect(riskLevel({ maxDrawdown: 0.45, largestExposure: 0.1, typicalHoldSeconds: 86_400, tradeCount: 100 }).level).toBe('high');
+    expect(riskLevel({ maxDrawdown: 0.1, largestExposure: 0.1, typicalHoldSeconds: 120, tradeCount: 100 }).level).toBe('high');
   });
   it('is medium for moderate drawdown or small samples', () => {
-    expect(riskLevel({ maxDrawdown: 0.25, largestExposure: 0.1, medianHoldSeconds: 86_400, tradeCount: 100 }).level).toBe('medium');
-    expect(riskLevel({ maxDrawdown: 0.05, largestExposure: 0.1, medianHoldSeconds: 86_400, tradeCount: 10 }).level).toBe('medium');
+    expect(riskLevel({ maxDrawdown: 0.25, largestExposure: 0.1, typicalHoldSeconds: 86_400, tradeCount: 100 }).level).toBe('medium');
+    expect(riskLevel({ maxDrawdown: 0.05, largestExposure: 0.1, typicalHoldSeconds: 86_400, tradeCount: 10 }).level).toBe('medium');
   });
   it('is low otherwise', () => {
-    expect(riskLevel({ maxDrawdown: 0.1, largestExposure: 0.2, medianHoldSeconds: 86_400, tradeCount: 100 })).toEqual({ level: 'low', reasons: [] });
+    expect(riskLevel({ maxDrawdown: 0.1, largestExposure: 0.2, typicalHoldSeconds: 86_400, tradeCount: 100 })).toEqual({ level: 'low', reasons: [] });
   });
 });
 
