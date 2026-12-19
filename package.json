@@ -1,0 +1,15 @@
+{
+  "name": "lens",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=20.18" },
+  "scripts": {
+    "dev": "pnpm --filter @lens/web dev",
+    "build": "pnpm --filter @lens/web build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "db:migrate": "pnpm --filter @lens/db migrate",
+    "db:seed-demo": "pnpm --filter @lens/db seed-demo"
+  }
+}
