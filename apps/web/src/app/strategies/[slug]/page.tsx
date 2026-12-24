@@ -33,7 +33,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
           <Avatar name={s.creatorName} size={56} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-[clamp(30px,3.6vw,44px)] font-light leading-[1.05]">{s.name}</h1>
+              <h1 className="font-display text-[clamp(30px,3.6vw,44px)] font-medium leading-[1.05]">{s.name}</h1>
               {s.isDemo && <DemoTag />}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
@@ -56,7 +56,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <div className="num font-display text-2xl font-light">{s.followerCount.toLocaleString()}</div>
+            <div className="num font-display text-2xl font-medium">{s.followerCount.toLocaleString()}</div>
             <div className="text-xs text-muted">followers</div>
           </div>
           <Link href={`/strategies/${s.slug}/follow`} className={buttonPrimary}>Follow strategy</Link>

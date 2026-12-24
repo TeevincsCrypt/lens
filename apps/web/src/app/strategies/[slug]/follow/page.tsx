@@ -16,7 +16,7 @@ export default async function FollowPage({ params }: { params: Promise<{ slug: s
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-6">
       <Link href={`/strategies/${s.slug}`} className="text-sm text-muted hover:text-fg">← {s.name}</Link>
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-[clamp(32px,4vw,46px)] font-light leading-[1.05]">Follow {s.name}</h1>
+        <h1 className="font-display text-[clamp(32px,4vw,46px)] font-medium leading-[1.05]">Follow {s.name}</h1>
         {s.isDemo && <DemoTag />}
       </div>
       <p className="mt-3 text-[15px] text-muted">Set your capital and limits. Your limits always take priority over the creator&apos;s activity.</p>

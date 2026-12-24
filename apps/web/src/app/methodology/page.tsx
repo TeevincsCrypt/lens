@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Methodology' };
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24 border-t border-line py-12">
-      <h2 className="font-display text-[28px] font-light leading-tight">{title}</h2>
+      <h2 className="font-display text-[28px] font-medium leading-tight">{title}</h2>
       <div className="mt-5 space-y-4 text-[15px] leading-[1.7] text-muted [&_strong]:font-medium [&_strong]:text-fg">{children}</div>
     </section>
   );
@@ -32,7 +32,7 @@ export default function MethodologyPage() {
       </nav>
       <div className="max-w-3xl">
         <div className="eyebrow">Trust</div>
-        <h1 className="font-display mt-4 text-[clamp(34px,4.4vw,52px)] font-light leading-[1.02]">Methodology</h1>
+        <h1 className="font-display mt-4 text-[clamp(34px,4.4vw,52px)] font-medium leading-[1.02]">Methodology</h1>
         <p className="mb-10 mt-4 text-[15px] leading-relaxed text-muted">How LENS turns on-chain activity into the numbers you see, and what it deliberately leaves out.</p>
 
         <Section id="what-counts" title="What counts as a trade">

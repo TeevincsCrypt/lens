@@ -8,12 +8,13 @@ const COLS = [
 
 export function SiteFooter() {
   return (
-    <footer className="theme-ink mt-28 bg-bg">
-      <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
+    <footer className="theme-night relative mt-28 overflow-hidden bg-bg">
+      <div className="pointer-events-none absolute -right-40 -top-40 size-[520px] rounded-full bg-[radial-gradient(closest-side,rgb(91_76_255/0.45),transparent)] blur-2xl" aria-hidden />
+      <div className="relative mx-auto max-w-7xl px-4 pt-16 sm:px-6">
         <div className="grid gap-12 md:grid-cols-[1.4fr_1fr]">
           <div className="max-w-xl">
             <Logo />
-            <p className="mt-6 font-display text-3xl font-light leading-tight text-fg sm:text-4xl">Every trade, in plain sight.</p>
+            <p className="mt-6 font-display text-3xl font-medium leading-tight text-fg sm:text-4xl">Every trade, <span className="text-accent">in plain sight.</span></p>
             <p className="mt-6 text-xs leading-relaxed text-faint">
               LENS is software for discovering and mirroring Solana spot trades. It is not investment advice and does
               not manage pooled funds. Copy trading carries substantial risk: you can lose some or all of the capital
@@ -38,22 +39,11 @@ export function SiteFooter() {
           </div>
         </div>
       </div>
-      <div className="relative mt-14 overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/brand/landscape-b-1600.webp"
-          srcSet="/brand/landscape-b-1600.webp 1600w, /brand/landscape-b-2800.webp 2800w"
-          sizes="100vw"
-          alt=""
-          loading="lazy"
-          className="block h-[220px] w-full object-cover object-[50%_35%] sm:h-[300px]"
-        />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-bg to-transparent" />
-      </div>
+      <div className="mt-16" />
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-faint sm:px-6">
           <span>Solana spot tokens only. No leverage, perps, lending or pooled funds.</span>
-          <span>Illustrations © LENS</span>
+          <span>© LENS</span>
         </div>
       </div>
     </footer>

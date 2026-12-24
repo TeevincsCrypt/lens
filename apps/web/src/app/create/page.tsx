@@ -20,7 +20,7 @@ export default function CreatePage() {
       <div className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
         {POINTS.map(([t, d], i) => (
           <div key={t} className="bg-surface p-5">
-            <div className="font-display text-2xl font-light text-faint">0{i + 1}</div>
+            <div className="font-display text-2xl font-medium text-faint">0{i + 1}</div>
             <div className="mt-6 text-sm font-medium">{t}</div>
             <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{d}</p>
           </div>

@@ -41,7 +41,7 @@ export function StrategyCard({ s }: { s: StrategySummary }) {
           <div className="mt-4 flex items-end justify-between gap-3">
             <div>
               <div className="text-xs text-muted">Total return</div>
-              <div className={`num mt-0.5 font-display text-[28px] font-light leading-none ${signClass(m.totalReturn)}`}>{pct(m.totalReturn, 1, true)}</div>
+              <div className={`num mt-0.5 font-display text-[28px] font-medium leading-none ${signClass(m.totalReturn)}`}>{pct(m.totalReturn, 1, true)}</div>
             </div>
             <Sparkline points={m.sparkline} label={`Equity curve for ${s.name}`} />
           </div>

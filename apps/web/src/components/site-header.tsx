@@ -19,7 +19,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   return (
-    <header className="theme-ink sticky top-0 z-40 border-b border-line bg-bg">
+    <header className="theme-night sticky top-0 z-40 border-b border-line bg-bg">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-4 sm:px-6">
         <Link href="/" aria-label="LENS home" className="shrink-0">
           <Logo />

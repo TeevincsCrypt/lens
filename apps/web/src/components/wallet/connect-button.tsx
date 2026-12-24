@@ -93,7 +93,7 @@ export function ConnectButton({ className = '' }: { className?: string }) {
       <button
         onClick={() => setOpen(true)}
         disabled={connecting}
-        className={`h-9 rounded-lg bg-fg px-3.5 text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-60 ${className}`}
+        className={`h-9 rounded-lg bg-brand px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:opacity-60 ${className}`}
       >
         {connecting ? 'Connecting…' : 'Connect wallet'}
       </button>

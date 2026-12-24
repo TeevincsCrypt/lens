@@ -127,9 +127,9 @@ export function CheckIcon() {
 }
 
 export const buttonPrimary =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-white shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_6px_16px_-6px_rgb(91_63_243/0.6)] transition-colors hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40';
 export const buttonSecondary =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-transparent px-4 text-sm font-medium text-fg transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-medium text-fg transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40';
 
 /** Page intro: eyebrow, light display headline, short description. */
 export function PageIntro({ eyebrow, title, children, aside }: { eyebrow?: string; title: ReactNode; children?: ReactNode; aside?: ReactNode }) {
@@ -137,7 +137,7 @@ export function PageIntro({ eyebrow, title, children, aside }: { eyebrow?: strin
     <div className="flex flex-wrap items-end justify-between gap-6">
       <div className="max-w-3xl">
         {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-        <h1 className={cx('font-display text-[clamp(34px,4.4vw,52px)] font-light leading-[1.02]', eyebrow && 'mt-4')}>{title}</h1>
+        <h1 className={cx('font-display text-[clamp(34px,4.4vw,52px)] font-medium leading-[1.02]', eyebrow && 'mt-4')}>{title}</h1>
         {children && <div className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{children}</div>}
       </div>
       {aside}

@@ -5,9 +5,9 @@ import { cx } from '../ui';
 
 export function BentoCard({ title, body, children, className }: { title: string; body: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cx('flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)]', className)}>
-      <div className="paper-grid relative flex min-h-[220px] flex-1 items-center justify-center border-b border-line bg-surface-2 p-6">{children}</div>
-      <div className="p-6">
+    <div className={cx('flex flex-col overflow-hidden rounded-2xl border border-line bg-surface-2', className)}>
+      <div className="relative flex min-h-[220px] flex-1 items-center justify-center p-6">{children}</div>
+      <div className="px-6 pb-6">
         <h3 className="text-[15px] font-medium">{title}</h3>
         <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{body}</p>
       </div>
@@ -32,7 +32,7 @@ export function VerifyFlow() {
           <path key={y} d={`M0 ${y} C 55 ${y}, 45 60, 100 60`} fill="none" stroke="var(--color-line-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
-      <span className="theme-ink flex size-14 items-center justify-center rounded-2xl bg-bg shadow-[var(--shadow-float)]">
+      <span className="theme-night flex size-14 items-center justify-center rounded-2xl bg-bg shadow-[0_12px_30px_-10px_rgb(91_63_243/0.7)]">
         <LensMark className="h-4 w-auto" />
       </span>
       <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-[10px] w-full" aria-hidden>
@@ -41,7 +41,7 @@ export function VerifyFlow() {
       <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-xs shadow-[var(--shadow-card)]">
         {['Return', 'Drawdown', 'Consistency'].map((t) => (
           <span key={t} className="flex items-center gap-2 whitespace-nowrap">
-            <span className="size-1.5 rounded-full bg-fg" aria-hidden />
+            <span className="size-1.5 rounded-full bg-brand" aria-hidden />
             {t}
           </span>
         ))}
@@ -70,7 +70,7 @@ export function RankPanel({ s }: { s: StrategySummary | undefined }) {
               <span className="num font-medium">{v}</span>
             </div>
             <div className="mt-1 h-1 rounded-full bg-surface-3">
-              <div className="h-1 rounded-full bg-fg" style={{ width: `${Math.max(4, f * 100)}%` }} />
+              <div className="h-1 rounded-full bg-brand" style={{ width: `${Math.max(4, f * 100)}%` }} />
             </div>
           </div>
         ))}
@@ -87,7 +87,7 @@ export function SizingExample() {
         <div className="mt-1">Buys with <span className="num font-medium">8%</span> of their portfolio</div>
       </div>
       <div className="flex justify-center text-faint" aria-hidden>↓</div>
-      <div className="rounded-xl border border-fg bg-fg p-3 text-bg shadow-[var(--shadow-float)]">
+      <div className="rounded-xl border border-brand bg-brand p-3 text-white shadow-[0_12px_30px_-12px_rgb(91_63_243/0.8)]">
         <div className="text-[10px] uppercase tracking-[0.14em] opacity-60">You, $1,000 allocated</div>
         <div className="mt-1">Buy <span className="num font-medium">$80</span>, capped by your per-trade limit</div>
       </div>
@@ -110,7 +110,7 @@ export function LimitsList() {
       {rules.map(([t, on]) => (
         <li key={t} className="flex items-center justify-between gap-3 px-3 py-2">
           <span className="text-muted">{t}</span>
-          <span className={cx('relative h-4 w-7 shrink-0 rounded-full transition-colors', on ? 'bg-fg' : 'bg-surface-3')} role="img" aria-label={on ? 'On' : 'Off'}>
+          <span className={cx('relative h-4 w-7 shrink-0 rounded-full transition-colors', on ? 'bg-brand' : 'bg-surface-3')} role="img" aria-label={on ? 'On' : 'Off'}>
             <span className={cx('absolute top-0.5 size-3 rounded-full bg-bg shadow', on ? 'left-3.5' : 'left-0.5')} />
           </span>
         </li>

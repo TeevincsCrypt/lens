@@ -22,9 +22,9 @@ const display = localFont({
   variable: '--font-display-face',
   display: 'swap',
   src: [
-    { path: '../fonts/InterDisplay-Light.woff2', weight: '300', style: 'normal' },
     { path: '../fonts/InterDisplay-Regular.woff2', weight: '400', style: 'normal' },
     { path: '../fonts/InterDisplay-Medium.woff2', weight: '500', style: 'normal' },
+    { path: '../fonts/InterDisplay-SemiBold.woff2', weight: '600', style: 'normal' },
   ],
 });
 
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { themeColor: '#0a0a0a', colorScheme: 'light' };
+export const viewport: Viewport = { themeColor: '#0b0b26', colorScheme: 'light' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const demo = dataMode() === 'demo';

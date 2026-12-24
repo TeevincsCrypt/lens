@@ -2,53 +2,76 @@
 
 /*
  * LENS brand tokens.
- * Two surfaces only: Paper (default, warm off-white) and Ink (near-black).
- * Colour is reserved for meaning: gains, losses, warnings, live status.
- * Ink sections opt in with the `theme-ink` class, which re-points every token.
+ * Night (deep navy) for the header, hero and footer; white and lavender for content.
+ * Violet is the brand accent: primary actions, emphasis, the centre lens of the mark.
+ * Green/red/amber are reserved for gains, losses and warnings.
+ * Dark sections opt in with the `theme-night` class, which re-points every token.
  */
 @theme {
   --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-face), var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
-  --color-ink: #0a0a0a;
-  --color-paper: #f3f1ec;
+  --color-night: #0b0b26;
+  --color-brand: #5b3ff3;
+  --color-brand-strong: #4527e3;
+  --color-brand-soft: #eeebff;
+  --color-lavender: #f6f5ff;
 
-  --color-bg: #f3f1ec;
-  --color-surface: #fbfaf7;
-  --color-surface-2: #f6f4ef;
-  --color-surface-3: #ebe8e1;
-  --color-line: #e2ded5;
-  --color-line-strong: #cbc6bb;
-  --color-fg: #0a0a0a;
-  --color-muted: #5b5852;
-  --color-faint: #86827a;
-  --color-accent: #0a0a0a;
-  --color-up: #177a4e;
-  --color-down: #b93a32;
-  --color-warn: #96610f;
-  --color-live: #2fa66e;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f6f5ff;
+  --color-surface-3: #ecebfd;
+  --color-line: #e8e6f6;
+  --color-line-strong: #d2cfec;
+  --color-fg: #0e0d2b;
+  --color-muted: #5a5978;
+  --color-faint: #8e8ca9;
+  --color-accent: #5b3ff3;
+  --color-up: #12875a;
+  --color-down: #d0384a;
+  --color-warn: #a66300;
+  --color-live: #2fbf86;
 
-  --shadow-card: 0 1px 0 rgb(10 10 10 / 0.03), 0 1px 2px rgb(10 10 10 / 0.04), 0 8px 24px -12px rgb(10 10 10 / 0.10);
-  --shadow-float: 0 1px 0 rgb(10 10 10 / 0.04), 0 24px 60px -20px rgb(10 10 10 / 0.35);
+  --shadow-card: 0 1px 2px rgb(14 13 43 / 0.04), 0 8px 24px -14px rgb(14 13 43 / 0.12);
+  --shadow-float: 0 2px 6px rgb(14 13 43 / 0.06), 0 28px 60px -24px rgb(30 20 110 / 0.35);
 }
 
-.theme-ink {
-  --color-bg: #0a0a0a;
-  --color-surface: #111111;
-  --color-surface-2: #161616;
-  --color-surface-3: #1d1d1d;
-  --color-line: #262626;
-  --color-line-strong: #383838;
-  --color-fg: #f3f1ec;
-  --color-muted: #a3a09a;
-  --color-faint: #6f6c66;
-  --color-accent: #f3f1ec;
-  --color-up: #4cc38a;
-  --color-down: #f0716a;
-  --color-warn: #e0b25a;
+.theme-night {
+  --color-bg: #0b0b26;
+  --color-surface: #13133a;
+  --color-surface-2: #171742;
+  --color-surface-3: #1f1f52;
+  --color-line: #242453;
+  --color-line-strong: #36366e;
+  --color-fg: #f5f4ff;
+  --color-muted: #aeacd0;
+  --color-faint: #7472a0;
+  --color-accent: #8f7bff;
+  --color-up: #4cd496;
+  --color-down: #ff7a85;
+  --color-warn: #f2bd5c;
   color: var(--color-fg);
   color-scheme: dark;
+}
+
+/* Re-asserts the light tokens inside a night section (e.g. the hero product shot). */
+.theme-day {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f6f5ff;
+  --color-surface-3: #ecebfd;
+  --color-line: #e8e6f6;
+  --color-line-strong: #d2cfec;
+  --color-fg: #0e0d2b;
+  --color-muted: #5a5978;
+  --color-faint: #8e8ca9;
+  --color-accent: #5b3ff3;
+  --color-up: #12875a;
+  --color-down: #d0384a;
+  --color-warn: #a66300;
+  color: var(--color-fg);
+  color-scheme: light;
 }
 
 :root {
@@ -70,7 +93,7 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
 }
 
 .num {
@@ -91,20 +114,47 @@ body {
   color: var(--color-faint);
 }
 
-/* Faint engraving-paper grid used behind diagrams. */
-.paper-grid {
-  background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--color-line) 70%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--color-line) 70%, transparent) 1px, transparent 1px);
-  background-size: 22px 22px;
+/*
+ * The violet aurora: a diagonal sweep of blue-violet light across the night,
+ * fading out to white. Used behind the hero product shot and in the footer.
+ */
+.aurora {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  overflow: hidden;
+}
+.aurora::before,
+.aurora::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+}
+.aurora::before {
+  left: -20%;
+  right: -25%;
+  top: 46%;
+  height: 46%;
+  transform: rotate(-9deg);
+  background: linear-gradient(90deg, rgb(43 30 170 / 0) 0%, #2f22b8 18%, #5b4cff 40%, #8f84ff 58%, #d9d5ff 74%, #ffffff 90%);
+  opacity: 0.95;
+}
+.aurora::after {
+  left: 30%;
+  right: -30%;
+  top: 30%;
+  height: 34%;
+  transform: rotate(-14deg);
+  background: linear-gradient(90deg, rgb(91 76 255 / 0) 0%, rgb(120 106 255 / 0.55) 45%, rgb(255 255 255 / 0.85) 100%);
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-fg) 18%, transparent);
+  background: color-mix(in oklab, var(--color-brand) 22%, transparent);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-fg);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: 6px;
 }

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 414 224" role="img" aria-label="LENS">
   <title>LENS</title>
-  <circle cx="112" cy="112" r="100" fill="#F3F1EC" stroke="#0A0A0A" stroke-width="12"/>
-  <circle cx="207" cy="112" r="106.0" fill="#0A0A0A"/>
-  <circle cx="302" cy="112" r="100" fill="#F3F1EC" stroke="#0A0A0A" stroke-width="12"/>
-  <path d="M272.0 68.0H294.0V134.0H340.0V156.0H272.0Z" fill="#0A0A0A"/>
+  <circle cx="112" cy="112" r="100" fill="#FFFFFF" stroke="#0E0D2B" stroke-width="12"/>
+  <circle cx="207" cy="112" r="106" fill="#5B3FF3"/>
+  <circle cx="302" cy="112" r="100" fill="#FFFFFF" stroke="#0E0D2B" stroke-width="12"/>
+  <path d="M272 68h22v66h46v22h-68z" fill="#0E0D2B"/>
 </svg>

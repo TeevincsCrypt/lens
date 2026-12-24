@@ -20,8 +20,8 @@ function Curve({ equity, width = 560, height = 170 }: { equity: StrategyDetail['
     <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="h-[170px] w-full" role="img" aria-label="Equity curve">
       <defs>
         <linearGradient id="pv-fill" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--color-fg)" stopOpacity="0.10" />
-          <stop offset="1" stopColor="var(--color-fg)" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--color-brand)" stopOpacity="0.18" />
+          <stop offset="1" stopColor="var(--color-brand)" stopOpacity="0" />
         </linearGradient>
       </defs>
       {[0.25, 0.5, 0.75].map((t) => (
@@ -29,7 +29,7 @@ function Curve({ equity, width = 560, height = 170 }: { equity: StrategyDetail['
       ))}
       <line x1="0" x2={width} y1={y(0)} y2={y(0)} stroke="var(--color-line-strong)" vectorEffect="non-scaling-stroke" />
       <path d={`${d}L${width},${height}L0,${height}Z`} fill="url(#pv-fill)" />
-      <path d={d} fill="none" stroke="var(--color-fg)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      <path d={d} fill="none" stroke="var(--color-brand)" strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -55,7 +55,7 @@ export function ProductPreview({
     <div className="relative">
       {/* floating callouts, as in a product shot */}
       {detail && m && (
-        <div className="absolute -left-10 -top-28 z-10 hidden w-60 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
+        <div className="absolute -left-16 bottom-12 z-10 hidden w-60 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
           <div className="flex items-center gap-2.5">
             <Avatar name={detail.creatorName} size={28} />
             <div className="min-w-0">
@@ -70,7 +70,7 @@ export function ProductPreview({
         </div>
       )}
       {skipped && (
-        <div className="absolute -bottom-8 -right-10 z-10 hidden w-64 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
+        <div className="absolute -right-12 top-28 z-10 hidden w-64 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
           <div className="flex items-center gap-2 text-[11px] font-medium">
             <span className="size-1.5 rounded-full bg-warn" aria-hidden /> Copy skipped · {skipped.output.symbol}
           </div>
@@ -111,7 +111,7 @@ export function ProductPreview({
                 <VerificationBadge v={detail.verification} />
               </div>
               <div className="mt-4 flex items-baseline gap-3">
-                <span className={cx('num font-display text-3xl font-light', signClass(m.totalReturn))}>{pct(m.totalReturn, 1, true)}</span>
+                <span className={cx('num font-display text-3xl font-medium', signClass(m.totalReturn))}>{pct(m.totalReturn, 1, true)}</span>
                 <span className="text-xs text-muted">time-weighted return</span>
               </div>
               <div className="mt-3">
@@ -161,7 +161,7 @@ export function ProductPreview({
                   </div>
                 </div>
               )}
-              <div className="mt-4 flex h-8 items-center justify-center rounded-lg bg-fg text-xs font-medium text-bg">Review &amp; copy</div>
+              <div className="mt-4 flex h-8 items-center justify-center rounded-lg bg-brand text-xs font-medium text-white">Review &amp; copy</div>
             </aside>
           </div>
         )}

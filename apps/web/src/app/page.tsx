@@ -35,62 +35,59 @@ export default async function Home() {
   return (
     <div>
       {/* ---------- Hero ---------- */}
-      <section className="theme-ink relative overflow-hidden bg-bg">
+      <section className="theme-night relative overflow-hidden bg-bg">
+        <div className="aurora" aria-hidden />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-b from-transparent via-white/70 to-white" aria-hidden />
+
         <div className="relative z-10 mx-auto max-w-7xl px-4 pt-16 sm:px-6 sm:pt-24">
           <div className="eyebrow !text-muted">Social trading on Solana · Spot tokens only</div>
-          <h1 className="font-display mt-6 max-w-4xl text-[clamp(46px,8vw,96px)] font-light leading-[0.98]">
-            Every trade,
-            <br />
-            in plain sight
+          <h1 className="font-display mt-5 max-w-3xl text-[clamp(40px,6vw,68px)] font-medium leading-[1.04]">
+            Every trade, in plain sight. Copy the ones you trust.
           </h1>
-          <p className="mt-7 max-w-xl text-base leading-relaxed text-muted sm:text-[17px]">
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-[17px]">
             Discover Solana traders whose records are verified on-chain, then mirror their spot trades with your own
             wallet, your own sizing and your own limits.
           </p>
-          <div className="mt-9 flex flex-wrap gap-3">
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Link href="/strategies" className={buttonPrimary}>Explore strategies</Link>
-            <Link href="#how" className={buttonSecondary}>How it works</Link>
-          </div>
-          <div className="mt-12 inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-bg text-[13px]">
-            <span className="flex shrink-0 items-center gap-2 px-4 py-2.5 text-faint">
-              <span className="size-1.5 rounded-full bg-live shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-live)_20%,transparent)]" aria-hidden />
-              Reads swaps from
+            <span className="flex items-center gap-2.5 text-sm text-muted">
+              <span className="flex size-6 items-center justify-center rounded-md bg-surface-3 text-fg">
+                <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M3 4.5h8.5l1.5-1.5M3 8h10M3 11.5h8.5l1.5 1.5" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" /></svg>
+              </span>
+              <span>
+                <span className="block text-[13px] font-medium leading-tight text-fg">Built on Solana</span>
+                <span className="block text-[11px] leading-tight">Non-custodial by design</span>
+              </span>
             </span>
-            {VENUES.map((v) => (
-              <span key={v} className="flex shrink-0 items-center border-l border-line px-4 py-2.5 font-medium">{v}</span>
-            ))}
           </div>
         </div>
-        <div className="relative -mt-[4vw] sm:-mt-[17vw]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/landscape-a-1600.webp"
-            srcSet="/brand/landscape-a-1600.webp 1600w, /brand/landscape-a-2800.webp 2800w"
-            sizes="100vw"
-            alt="Engraved landscape: a lone figure with a spyglass looks across the dunes toward a distant peak."
-            fetchPriority="high"
-            className="block aspect-[3/1] min-h-[300px] w-full object-cover object-[60%_50%]"
-          />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-paper" />
+
+        {/* product shot sitting on the aurora */}
+        <div className="theme-day relative z-10 mx-auto mt-16 max-w-6xl px-4 pb-10 sm:mt-20 sm:px-6">
+          <ProductPreview list={ranked.slice(0, 6)} detail={detail} activity={activity} />
         </div>
       </section>
 
-      {/* ---------- Product preview ---------- */}
-      <section className="relative z-10 mx-auto -mt-[8vw] max-w-6xl px-4 sm:px-6 lg:-mt-[7vw]">
-        <ProductPreview list={ranked.slice(0, 6)} detail={detail} activity={activity} />
-        <p className="mt-4 text-center text-xs text-faint">
+      <section className="mx-auto max-w-6xl px-4 sm:px-6">
+        <p className="text-center text-xs text-faint">
           Product preview rendered from LENS demo data. Synthetic traders, processed by the real analytics engine.
         </p>
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+          <span className="eyebrow">Reads swaps from</span>
+          {VENUES.map((v) => (
+            <span key={v} className="font-display text-lg font-semibold text-faint/80">{v}</span>
+          ))}
+        </div>
       </section>
 
       {/* ---------- Benefits ---------- */}
-      <section className="mx-auto mt-32 max-w-7xl px-4 sm:px-6">
+      <section className="mx-auto mt-28 max-w-7xl px-4 sm:px-6">
         <div className="mx-auto max-w-3xl text-center">
           <div className="eyebrow">Why LENS</div>
-          <h2 className="font-display mt-5 text-[clamp(32px,4.6vw,54px)] font-light leading-[1.04]">
-            <span className="text-faint">Discover, </span>verify<span className="text-faint"> and </span>copy
+          <h2 className="font-display mt-5 text-[clamp(32px,4.6vw,54px)] font-medium leading-[1.04]">
+            <span className="text-brand">Discover</span>, <span className="text-brand">verify</span> and <span className="text-brand">copy</span>
             <br />
-            <span className="text-faint">with limits </span>you set
+            with limits you set
           </h2>
           <p className="mt-5 text-[15px] text-muted">Track records you can check. Controls that stay yours. Every copied trade explained.</p>
         </div>
@@ -123,7 +120,7 @@ export default async function Home() {
         <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
           <div>
             <div className="eyebrow">How it works</div>
-            <h2 className="font-display mt-5 text-4xl font-light leading-[1.05] sm:text-5xl">Three steps.<br /><span className="text-faint">No custody.</span></h2>
+            <h2 className="font-display mt-5 text-4xl font-medium leading-[1.05] sm:text-5xl">Three steps.<br /><span className="text-brand">No custody.</span></h2>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted">
               In this release you sign every copied trade yourself. Automated copying will follow through an audited
               on-chain program that only you can withdraw from.
@@ -132,7 +129,7 @@ export default async function Home() {
           <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
             {STEPS.map(([n, t, d]) => (
               <li key={n} className="flex flex-col bg-surface p-6">
-                <span className="font-display text-5xl font-light text-faint">{n}</span>
+                <span className="font-display text-5xl font-medium text-brand/30">{n}</span>
                 <span className="mt-10 font-medium">{t}</span>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{d}</p>
               </li>
@@ -143,11 +140,11 @@ export default async function Home() {
 
       {/* ---------- Principle ---------- */}
       <section className="mx-auto mt-36 max-w-4xl px-4 text-center sm:px-6">
-        <span className="theme-ink mx-auto flex size-14 items-center justify-center rounded-full bg-bg">
+        <span className="theme-night mx-auto flex size-14 items-center justify-center rounded-full bg-bg">
           <LensMark className="h-4 w-auto" />
         </span>
-        <p className="font-display mt-8 text-[clamp(26px,3.6vw,42px)] font-light leading-[1.18]">
-          &ldquo;We never rank traders by profit alone. <span className="text-faint">A strategy earns its place with a verified record, honest drawdowns and consistency over time.&rdquo;</span>
+        <p className="font-display mt-8 text-[clamp(26px,3.6vw,42px)] font-medium leading-[1.18]">
+          <span className="text-brand">&ldquo;We never rank traders by profit alone.</span> <span className="text-faint">A strategy earns its place with a verified record, honest drawdowns and consistency over time.&rdquo;</span>
         </p>
         <Link href="/methodology" className="mt-8 inline-flex items-center gap-1.5 text-sm font-medium underline decoration-line-strong underline-offset-[6px] hover:decoration-fg">
           Read the methodology <span aria-hidden>→</span>
@@ -160,7 +157,7 @@ export default async function Home() {
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
               <div className="eyebrow">Marketplace</div>
-              <h2 className="font-display mt-4 text-3xl font-light sm:text-4xl">Most consistent this month</h2>
+              <h2 className="font-display mt-4 text-3xl font-medium sm:text-4xl">Most consistent this month</h2>
             </div>
             <Link href="/strategies" className="shrink-0 text-sm text-muted hover:text-fg">View all →</Link>
           </div>
@@ -172,17 +169,17 @@ export default async function Home() {
 
       {/* ---------- Narrow + creators ---------- */}
       <section className="mx-auto mt-28 grid max-w-7xl gap-4 px-4 sm:px-6 md:grid-cols-2">
-        <div className="rounded-2xl border border-line bg-surface p-8 shadow-[var(--shadow-card)] sm:p-10">
+        <div className="rounded-2xl border border-line bg-surface-2 p-8 sm:p-10">
           <div className="eyebrow">Deliberately narrow</div>
-          <p className="font-display mt-5 text-2xl font-light leading-snug">Solana spot swaps through existing liquidity. Nothing else.</p>
+          <p className="font-display mt-5 text-2xl font-medium leading-snug">Solana spot swaps through existing liquidity. Nothing else.</p>
           <p className="mt-4 text-sm leading-relaxed text-muted">
             No leverage, perps, lending or pooled funds. Only identifiable swaps are mirrored. Transfers, LP activity and
             anything ambiguous are ignored.
           </p>
         </div>
-        <div className={cx('theme-ink rounded-2xl border border-line bg-bg p-8 sm:p-10')}>
+        <div className={cx('theme-night rounded-2xl border border-line bg-bg p-8 sm:p-10')}>
           <div className="eyebrow">For creators</div>
-          <p className="font-display mt-5 text-2xl font-light leading-snug">Already trading on Solana? Let your record speak.</p>
+          <p className="font-display mt-5 text-2xl font-medium leading-snug">Already trading on Solana? Let your record speak.</p>
           <p className="mt-4 text-sm leading-relaxed text-muted">
             Prove ownership of your wallet with a signature. LENS indexes your history and publishes verified metrics.
             You never share keys and never touch follower funds.
