@@ -182,4 +182,14 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
     await mod.submit.reconcileExecutions(sql);
     expect((await sql`select 1 from copy_executions where status = 'expired'`).length).toBe(1);
   });
+
+  it('accepts copies inserted the previous release’s way, without user_id', async () => {
+    const [sig] = await sql<{ id: string }[]>`
+      insert into copy_signals (strategy_id, side, input_mint, output_mint, chain_time) values (${strategyId}, 'buy', ${USDC}, ${TOKEN}, now()) returning id`;
+    const [row] = await sql<{ user_id: string; source: string }[]>`
+      insert into copy_executions (signal_id, follow_id, status, input_mint, output_mint, side)
+      values (${sig!.id}, ${followId}, 'skipped', ${USDC}, ${TOKEN}, 'buy') returning user_id, source`;
+    const [f] = await sql<{ follower_id: string }[]>`select follower_id from follows where id = ${followId}`;
+    expect(row).toEqual({ user_id: f!.follower_id, source: 'mirror' });
+  });
 });

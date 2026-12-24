@@ -6,6 +6,18 @@ alter table copy_executions alter column follow_id drop not null;
 alter table copy_executions add column if not exists user_id uuid references users(id);
 update copy_executions e set user_id = f.follower_id from follows f where f.id = e.follow_id and e.user_id is null;
 alter table copy_executions alter column user_id set not null;
+-- Backward compatible with the previous release, which inserts copies without user_id
+-- (it keeps serving while a deploy's build runs this migration).
+create or replace function copy_exec_fill_user() returns trigger language plpgsql as $$
+begin
+  if new.user_id is null and new.follow_id is not null then
+    select follower_id into new.user_id from follows where id = new.follow_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists copy_exec_fill_user_trg on copy_executions;
+create trigger copy_exec_fill_user_trg before insert on copy_executions
+  for each row execute function copy_exec_fill_user();
 alter table copy_executions add column if not exists source text not null default 'mirror'
   check (source in ('mirror', 'exit', 'intent', 'manual'));
 alter table copy_executions add column if not exists exit_rule_id uuid;
