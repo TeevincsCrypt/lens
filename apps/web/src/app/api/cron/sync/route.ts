@@ -2,6 +2,7 @@ import { json } from '@/server/auth/request';
 import { db, secretMatches } from '@/server/api';
 import { afterNewSwaps, indexStrategy, syncWallet } from '@/server/indexer/run';
 import { reconcileExecutions } from '@/server/copy/submit';
+import { runMonitor } from '@/server/automation/monitor';
 
 export const maxDuration = 60;
 
@@ -33,5 +34,6 @@ export async function GET(req: Request) {
       report.push({ id: s.id, action: 'error', detail: String(e).slice(0, 200) });
     }
   }
+  await runMonitor(sql).catch((e) => report.push({ id: '-', action: 'monitor_failed', detail: String(e) }));
   return json({ ok: true, report });
 }

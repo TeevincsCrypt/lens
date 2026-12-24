@@ -3,140 +3,10 @@
  * replaced by an in-memory fake chain. Run with TEST_DATABASE_URL set.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import bs58 from 'bs58';
-import { ComputeBudgetProgram, Keypair, PublicKey, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
-import type { ParsedTxLike } from '@lens/core';
+import { ComputeBudgetProgram, PublicKey, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
+import { TOKEN, USDC, chain, chainSwap, creator, fakeFetch, follower, followerAddr, setBal, treasury } from './fake-chain';
 
 const url = process.env.TEST_DATABASE_URL;
-const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const TOKEN = 'Tok1111111111111111111111111111111111111111';
-const JUP = 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4';
-const creator = Keypair.generate().publicKey.toBase58();
-const follower = Keypair.generate();
-const followerAddr = follower.publicKey.toBase58();
-const treasury = Keypair.generate().publicKey.toBase58();
-
-// ---------------- fake chain ----------------
-const txs = new Map<string, ParsedTxLike>();
-const balances = new Map<string, Map<string, bigint>>(); // wallet -> mint -> raw
-let tokenPrice = 10; // USD per TOKEN
-let nextQuote: { inAmount: bigint; outAmount: bigint; threshold: bigint } = { inAmount: 0n, outAmount: 0n, threshold: 0n };
-const sent: string[] = [];
-let onSend: ((sig: string, tx: VersionedTransaction) => void) | null = null;
-let slot = 1000;
-
-function setBal(wallet: string, mint: string, amount: bigint) {
-  if (!balances.has(wallet)) balances.set(wallet, new Map());
-  balances.get(wallet)!.set(mint, amount);
-}
-const bal = (wallet: string, mint: string) => balances.get(wallet)?.get(mint) ?? 0n;
-
-/** Record a swap by `wallet`: applies deltas to balances and stores a jsonParsed-like tx. */
-function chainSwap(wallet: string, deltas: Array<[string, bigint, number]>, signature = bs58.encode(Keypair.generate().publicKey.toBytes()).padEnd(88, '1').slice(0, 88)) {
-  const pre: ParsedTxLike['meta'] extends infer M ? (M extends { preTokenBalances?: infer P } ? P : never) : never = [];
-  const post: typeof pre = [];
-  let i = 1;
-  for (const [mint, d, dec] of deltas) {
-    const before = bal(wallet, mint);
-    pre!.push({ accountIndex: i, mint, owner: wallet, uiTokenAmount: { amount: before.toString(), decimals: dec } });
-    setBal(wallet, mint, before + d);
-    post!.push({ accountIndex: i, mint, owner: wallet, uiTokenAmount: { amount: (before + d).toString(), decimals: dec } });
-    i++;
-  }
-  const tx: ParsedTxLike = {
-    slot: slot++,
-    blockTime: Math.floor(Date.now() / 1000),
-    transaction: {
-      signatures: [signature],
-      message: { accountKeys: [{ pubkey: wallet, signer: true, writable: true }], instructions: [{ programId: JUP }] },
-    },
-    meta: { err: null, fee: 5000, preBalances: [1_000_000_000], postBalances: [1_000_000_000 - 5000], preTokenBalances: pre, postTokenBalances: post, innerInstructions: [] },
-  };
-  txs.set(signature, tx);
-  return signature;
-}
-
-function rpcResult(method: string, params: unknown[]): unknown {
-  switch (method) {
-    case 'getTransaction':
-      return txs.get(params[0] as string) ?? null;
-    case 'getBalance':
-      return { value: 1_000_000_000 };
-    case 'getTokenAccountsByOwner': {
-      const owner = params[0] as string;
-      const program = (params[1] as { programId: string }).programId;
-      if (!program.startsWith('Tokenkeg')) return { value: [] };
-      return {
-        value: [...(balances.get(owner) ?? new Map()).entries()].map(([mint, amount]) => ({
-          pubkey: Keypair.generate().publicKey.toBase58(),
-          account: { data: { parsed: { info: { mint, tokenAmount: { amount: amount.toString(), decimals: 6 } } } } },
-        })),
-      };
-    }
-    case 'getAccountInfo':
-      return { value: null };
-    case 'getLatestBlockhash':
-      return { value: { blockhash: Keypair.generate().publicKey.toBase58(), lastValidBlockHeight: 10_000 } };
-    case 'getBlockHeight':
-      return 9_000;
-    case 'simulateTransaction':
-      return { value: { err: null, logs: [] } };
-    case 'sendTransaction': {
-      const t = VersionedTransaction.deserialize(Buffer.from(params[0] as string, 'base64'));
-      const sig = bs58.encode(t.signatures[0]!);
-      sent.push(sig);
-      onSend?.(sig, t);
-      return sig;
-    }
-    case 'getSignatureStatuses':
-      return { value: [txs.has((params[0] as string[])[0]!) ? { confirmationStatus: 'confirmed', err: null } : null] };
-    default:
-      throw new Error(`unmocked rpc ${method}`);
-  }
-}
-
-function fakeFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
-  const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
-  const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
-  if (u.host === 'rpc.test') {
-    const { method, params } = JSON.parse(String(init?.body));
-    return ok({ jsonrpc: '2.0', id: 1, result: rpcResult(method, params) });
-  }
-  if (u.host === 'jup.test') {
-    if (u.pathname === '/price/v3') {
-      const ids = u.searchParams.get('ids')!.split(',');
-      const p: Record<string, { usdPrice: number }> = {};
-      for (const id of ids) {
-        if (id === TOKEN) p[id] = { usdPrice: tokenPrice };
-        if (id === 'So11111111111111111111111111111111111111112') p[id] = { usdPrice: 200 };
-        if (id === USDC) p[id] = { usdPrice: 1 };
-      }
-      return ok(p);
-    }
-    if (u.pathname === '/tokens/v2/search') {
-      return ok([{ id: TOKEN, symbol: 'TOK', name: 'Test token', decimals: 6, liquidity: 2_000_000, isVerified: true, audit: { mintAuthorityDisabled: true, freezeAuthorityDisabled: true } }]);
-    }
-    if (u.pathname === '/swap/v1/quote') {
-      return ok({
-        inputMint: u.searchParams.get('inputMint'), outputMint: u.searchParams.get('outputMint'),
-        inAmount: u.searchParams.get('amount'), outAmount: nextQuote.outAmount.toString(), otherAmountThreshold: nextQuote.threshold.toString(),
-        slippageBps: Number(u.searchParams.get('slippageBps')), priceImpactPct: '0.001', swapMode: 'ExactIn', routePlan: [{ swapInfo: { label: 'TestAMM' } }],
-      });
-    }
-    if (u.pathname === '/swap/v1/swap-instructions') {
-      const user = JSON.parse(String(init?.body)).userPublicKey as string;
-      return ok({
-        computeBudgetInstructions: [],
-        setupInstructions: [],
-        swapInstruction: { programId: JUP, accounts: [{ pubkey: user, isSigner: true, isWritable: true }], data: Buffer.from([1, 2, 3]).toString('base64') },
-        cleanupInstruction: null,
-        addressLookupTableAddresses: [],
-      });
-    }
-  }
-  if (u.host === 'pyth.test') return ok({ s: 'no_data' });
-  return Promise.reject(new Error(`unmocked fetch ${u.href}`));
-}
 
 // ---------------- tests ----------------
 describe.skipIf(!url)('copy pipeline (integration)', () => {
@@ -189,7 +59,7 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
     const tx = VersionedTransaction.deserialize(Buffer.from(transaction, 'base64'));
     tx.sign([follower]);
     // When the follower's tx lands, the fake chain applies its balance changes.
-    onSend = (sig) => {
+    chain.onSend = (sig) => {
       chainSwap(followerAddr, followerDeltas, sig);
     };
     return { tx, result: await mod.submit.submitSignedCopy(sql, executionId, followerAddr, Buffer.from(tx.serialize()).toString('base64')) };
@@ -214,7 +84,7 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
 
   it('builds, verifies and books the buy without any profit share', async () => {
     const [ex] = await sql<{ id: string }[]>`select id from copy_executions where status = 'awaiting_signature'`;
-    nextQuote = { inAmount: 50_000_000n, outAmount: 5_000_000n, threshold: 4_950_000n };
+    chain.nextQuote = { inAmount: 50_000_000n, outAmount: 5_000_000n, threshold: 4_950_000n };
     const { result } = await signAndSubmit(ex!.id, [[USDC, -50_000_000n, 6], [TOKEN, 5_000_000n, 6]]);
     expect(result.status).toBe('confirmed');
     const [pos] = await sql<{ quantity: string; cost_basis_usd: string }[]>`select quantity, cost_basis_usd from follower_positions where follow_id = ${followId}`;
@@ -224,14 +94,14 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
   });
 
   it('rejects a signed transaction that drops the profit share', async () => {
-    tokenPrice = 20;
+    chain.tokenPrice = 20;
     const sig = chainSwap(creator, [[TOKEN, -11_000_000n, 6], [USDC, 220_000_000n, 6]]); // creator sells everything
     await mod.ingest.afterNewSwaps(sql, await mod.ingest.ingestSignature(sql, sig, [creator]));
     const [ex] = await sql<{ id: string; sell_fraction: string; planned_in_amount: string }[]>`
       select id, sell_fraction, planned_in_amount from copy_executions where status = 'awaiting_signature'`;
     expect(Number(ex!.sell_fraction)).toBe(1);
     expect(ex!.planned_in_amount).toBe('5000000');
-    nextQuote = { inAmount: 5_000_000n, outAmount: 100_000_000n, threshold: 99_000_000n };
+    chain.nextQuote = { inAmount: 5_000_000n, outAmount: 100_000_000n, threshold: 99_000_000n };
     const built = await mod.build.buildCopyTransaction(sql, ex!.id, followerAddr);
     const planned = VersionedTransaction.deserialize(Buffer.from(built.transaction, 'base64'));
     const decoded = TransactionMessage.decompile(planned.message);
@@ -285,19 +155,19 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
 
   it('never charges a losing sell, and only re-charges profit above the previous peak', async () => {
     // Buy again at $20, sell at $15: a loss, no fee.
-    tokenPrice = 20;
+    chain.tokenPrice = 20;
     const b = chainSwap(creator, [[USDC, -110_000_000n, 6], [TOKEN, 5_500_000n, 6]]);
     await mod.ingest.afterNewSwaps(sql, await mod.ingest.ingestSignature(sql, b, [creator]));
     let [ex] = await sql<{ id: string; planned_usd: string }[]>`select id, planned_usd from copy_executions where status = 'awaiting_signature'`;
-    nextQuote = { inAmount: 0n, outAmount: 2_000_000n, threshold: 1_980_000n };
+    chain.nextQuote = { inAmount: 0n, outAmount: 2_000_000n, threshold: 1_980_000n };
     const spend = BigInt(Math.round(Number(ex!.planned_usd) * 1e6));
     await signAndSubmit(ex!.id, [[USDC, -spend, 6], [TOKEN, 2_000_000n, 6]]);
 
-    tokenPrice = 15;
+    chain.tokenPrice = 15;
     const s = chainSwap(creator, [[TOKEN, -5_500_000n, 6], [USDC, 82_500_000n, 6]]);
     await mod.ingest.afterNewSwaps(sql, await mod.ingest.ingestSignature(sql, s, [creator]));
     [ex] = await sql<{ id: string; planned_usd: string }[]>`select id, planned_usd from copy_executions where status = 'awaiting_signature'`;
-    nextQuote = { inAmount: 2_000_000n, outAmount: 30_000_000n, threshold: 29_700_000n };
+    chain.nextQuote = { inAmount: 2_000_000n, outAmount: 30_000_000n, threshold: 29_700_000n };
     const { tx } = await signAndSubmit(ex!.id, [[TOKEN, -2_000_000n, 6], [USDC, 30_000_000n, 6]]);
     expect(tx.message.compiledInstructions.filter((i) => i.data[0] === 12 && i.data.length === 10)).toHaveLength(0);
     expect(await sql`select * from fee_ledger`).toHaveLength(2);

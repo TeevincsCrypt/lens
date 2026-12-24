@@ -6,3 +6,6 @@ export * from './sizing';
 export * from './risk';
 export * from './scoring';
 export * from './fees';
+export * from './account-risk';
+export * from './exits';
+export * from './intents';

@@ -83,10 +83,47 @@ const REASONS: Record<string, string> = {
   unexpected_balances: 'Could not match balances to the swap',
   follow_pause: 'Cancelled — you paused following',
   follow_stop: 'Cancelled — you stopped following',
+  expired: 'Not signed in time',
+  trading_paused: 'Trading is paused',
+  trading_stopped: 'Automated trading is stopped',
+  cancelled: 'Cancelled by you',
+  position_closed: 'Position already closed',
+  account_max_trade: 'Above your max trade size (LENS Risk)',
+  account_daily_loss: 'Daily loss limit reached (LENS Risk) — trading paused',
+  account_drawdown: 'Max drawdown reached (LENS Risk) — trading paused',
+  account_allocation: 'Would exceed your max portfolio allocation (LENS Risk)',
+  account_token_exposure: 'Would exceed your token exposure limit (LENS Risk)',
+  account_liquidity: 'Token liquidity below your minimum (LENS Risk)',
+  account_slippage: 'Slippage above your limit (LENS Risk)',
+  account_unpriced: 'Could not price the trade against your limits',
+  no_route: 'No swap route available (liquidity or network)',
+  no_price: 'No reliable price right now',
+  no_balance: 'Your wallet doesn’t hold this token',
+  condition_price: 'Price condition not met',
+  condition_liquidity: 'Liquidity condition not met',
+  simulation_failed: 'Simulation failed — nothing was sent',
+  paused_by_user: 'Paused by you',
+  trading_active: 'Trading resumed',
+  stopped_by_user: 'Stopped by you',
 };
 
 /** Human label for an execution skip/failure reason code. */
 export function reasonLabel(code: string | null | undefined): string {
   if (!code) return '';
+  if (code.startsWith('run skipped: ')) return `Run skipped — ${reasonLabel(code.slice(13))}`;
+  const rule = code.split(':')[0]!;
+  if (code.includes(': ') && REASONS[rule]) return `${REASONS[rule]} (${code.slice(rule.length + 2)})`;
   return REASONS[code] ?? code.replace(/_/g, ' ');
+}
+
+/** Fixed-precision USD price: more digits for small prices. */
+export function price(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return '—';
+  if (n >= 1) return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: n >= 1000 ? 2 : 4 })}`;
+  return `$${n.toLocaleString('en-US', { maximumSignificantDigits: 4 })}`;
+}
+
+export function dateTime(ms: number | null | undefined): string {
+  if (!ms) return '—';
+  return new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

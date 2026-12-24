@@ -9,6 +9,7 @@ import { getPrices } from '../solana/jupiter';
 import { solPriceAt } from '../indexer/prices';
 import { COMPUTE_BUDGET, CopyError, lookupTables, type ExecutionPlan } from './build';
 import { notify } from './signals';
+import { settleAll, settleExecution } from '../automation/settle';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -50,9 +51,9 @@ export async function signedMatchesPlan(signed: VersionedMessage, planB64: strin
 export async function submitSignedCopy(sql: Sql, executionId: string, followerWallet: string, signedB64: string) {
   const [ex] = await sql<{ id: string; status: string; plan: ExecutionPlan | null; follower_wallet: string }[]>`
     select e.id, e.status, e.plan, u.wallet_address as follower_wallet
-    from copy_executions e join follows f on f.id = e.follow_id join users u on u.id = f.follower_id where e.id = ${executionId}`;
-  if (!ex || ex.follower_wallet !== followerWallet) throw new CopyError('not_found', 'Copy not found.', 404);
-  if (ex.status !== 'awaiting_signature' || !ex.plan) throw new CopyError('not_prepared', 'Prepare this copy again before signing.');
+    from copy_executions e join users u on u.id = e.user_id where e.id = ${executionId}`;
+  if (!ex || ex.follower_wallet !== followerWallet) throw new CopyError('not_found', 'Trade not found.', 404);
+  if (ex.status !== 'awaiting_signature' || !ex.plan) throw new CopyError('not_prepared', 'Prepare this trade again before signing.');
 
   let tx: VersionedTransaction;
   try {
@@ -62,7 +63,7 @@ export async function submitSignedCopy(sql: Sql, executionId: string, followerWa
   }
   const messageBytes = tx.message.serialize();
   if (!(await signedMatchesPlan(tx.message, ex.plan.messageB64))) {
-    throw new CopyError('plan_mismatch', 'The signed transaction does not match the prepared copy.', 400);
+    throw new CopyError('plan_mismatch', 'The signed transaction does not match the prepared trade.', 400);
   }
   const signer = new PublicKey(followerWallet);
   const idx = tx.message.staticAccountKeys.findIndex((k) => k.equals(signer));
@@ -73,11 +74,12 @@ export async function submitSignedCopy(sql: Sql, executionId: string, followerWa
   const signature = bs58.encode(tx.signatures[0]!);
   const claimed = await sql`update copy_executions set status = 'submitted', signature = ${signature}, updated_at = now()
                             where id = ${ex.id} and status = 'awaiting_signature' returning id`;
-  if (claimed.length === 0) throw new CopyError('not_awaiting', 'This copy was already submitted.');
+  if (claimed.length === 0) throw new CopyError('not_awaiting', 'This trade was already submitted.');
   try {
     await sendRawTransaction(signedB64);
   } catch (err) {
     await sql`update copy_executions set status = 'failed', error_code = 'send_failed', error_detail = ${String(err).slice(0, 500)}, updated_at = now() where id = ${ex.id}`;
+    await settleExecution(sql, ex.id).catch(() => {});
     throw new CopyError('send_failed', 'The network rejected the transaction. Nothing was traded.');
   }
   for (let i = 0; i < 20; i++) {
@@ -85,6 +87,7 @@ export async function submitSignedCopy(sql: Sql, executionId: string, followerWa
     const st = await getSignatureStatus(signature).catch(() => null);
     if (st?.err) {
       await sql`update copy_executions set status = 'failed', error_code = 'onchain_error', error_detail = ${JSON.stringify(st.err)}, updated_at = now() where id = ${ex.id}`;
+      await settleExecution(sql, ex.id).catch(() => {});
       return { status: 'failed' as const, signature };
     }
     if (st?.confirmationStatus === 'confirmed' || st?.confirmationStatus === 'finalized') {
@@ -101,16 +104,21 @@ export async function submitSignedCopy(sql: Sql, executionId: string, followerWa
  */
 export async function finalizeExecution(sql: Sql, executionId: string): Promise<boolean> {
   const [ex] = await sql<
-    { id: string; follow_id: string; status: string; signature: string | null; plan: ExecutionPlan | null; follower_wallet: string; follower_id: string; strategy_id: string }[]
+    {
+      id: string; follow_id: string | null; status: string; signature: string | null; plan: ExecutionPlan | null; follower_wallet: string;
+      follower_id: string; strategy_id: string | null; source: string; exit_rule_id: string | null;
+    }[]
   >`
-    select e.id, e.follow_id, e.status, e.signature, e.plan, u.wallet_address as follower_wallet, f.follower_id, f.strategy_id
-    from copy_executions e join follows f on f.id = e.follow_id join users u on u.id = f.follower_id where e.id = ${executionId}`;
+    select e.id, e.follow_id, e.status, e.signature, e.plan, u.wallet_address as follower_wallet, e.user_id as follower_id, f.strategy_id,
+           e.source, e.exit_rule_id
+    from copy_executions e join users u on u.id = e.user_id left join follows f on f.id = e.follow_id where e.id = ${executionId}`;
   if (!ex || ex.status !== 'submitted' || !ex.signature || !ex.plan) return false;
   const tx = await getParsedTransaction(ex.signature);
   if (!tx) return false;
   const plan = ex.plan;
   if (tx.meta?.err) {
     await sql`update copy_executions set status = 'failed', error_code = 'onchain_error', error_detail = ${JSON.stringify(tx.meta.err)}, updated_at = now() where id = ${ex.id}`;
+    await settleExecution(sql, ex.id).catch(() => {});
     return true;
   }
   const c = classifyTransaction(tx, ex.follower_wallet);
@@ -121,6 +129,7 @@ export async function finalizeExecution(sql: Sql, executionId: string): Promise<
   const actualOut = delta(plan.outputMint) + (plan.fee.charged ? feeRaw : 0n);
   if (actualIn <= 0n || actualOut <= 0n) {
     await sql`update copy_executions set status = 'failed', error_code = 'unexpected_balances', updated_at = now() where id = ${ex.id}`;
+    await settleExecution(sql, ex.id).catch(() => {});
     return true;
   }
   const tsMs = (tx.blockTime ?? Math.floor(Date.now() / 1000)) * 1000;
@@ -136,35 +145,81 @@ export async function finalizeExecution(sql: Sql, executionId: string): Promise<
   await sql.begin(async (t) => {
     const locked = await t`select id from copy_executions where id = ${ex.id} and status = 'submitted' for update`;
     if (locked.length === 0) return;
-    const [row] = await t<{ quantity: string; cost_basis_usd: string; realized_pnl_usd: string }[]>`
-      select quantity, cost_basis_usd, realized_pnl_usd from follower_positions where follow_id = ${ex.follow_id} and mint = ${token} for update`;
-    const pos: CostPosition = row
-      ? { quantity: BigInt(row.quantity), costBasisUsd: Number(row.cost_basis_usd), realizedPnlUsd: Number(row.realized_pnl_usd) }
-      : EMPTY_POSITION;
+    const day = new Date(tsMs).toISOString().slice(0, 10);
     let next: CostPosition;
     let pnl = 0;
-    if (plan.side === 'buy') {
-      next = applyBuy(pos, actualOut, usdValue ?? 0);
+    let pnlKnown = usdValue !== null;
+    if (ex.follow_id) {
+      // Mirrored position: books to the follow (profit share, high-water mark, follow daily PnL).
+      const [row] = await t<{ quantity: string; cost_basis_usd: string; realized_pnl_usd: string }[]>`
+        select quantity, cost_basis_usd, realized_pnl_usd from follower_positions where follow_id = ${ex.follow_id} and mint = ${token} for update`;
+      const pos: CostPosition = row
+        ? { quantity: BigInt(row.quantity), costBasisUsd: Number(row.cost_basis_usd), realizedPnlUsd: Number(row.realized_pnl_usd) }
+        : EMPTY_POSITION;
+      if (plan.side === 'buy') {
+        next = applyBuy(pos, actualOut, usdValue ?? 0);
+      } else {
+        const s = applySell(pos, actualIn, usdValue ?? 0);
+        next = s.position;
+        pnl = usdValue === null ? 0 : s.pnlUsd;
+      }
+      await t`
+        insert into follower_positions (follow_id, mint, quantity, cost_basis_usd, realized_pnl_usd, opened_at, updated_at)
+        values (${ex.follow_id}, ${token}, ${next.quantity.toString()}, ${next.costBasisUsd}, ${next.realizedPnlUsd}, ${new Date(tsMs)}, now())
+        on conflict (follow_id, mint) do update set quantity = excluded.quantity, cost_basis_usd = excluded.cost_basis_usd,
+          realized_pnl_usd = excluded.realized_pnl_usd, updated_at = now()`;
+      await t`
+        update follows set realized_pnl_usd = realized_pnl_usd + ${pnl},
+          high_water_mark_usd = greatest(high_water_mark_usd, ${plan.fee.charged ? plan.hwmAfterUsd : 0}),
+          fees_paid_usd = fees_paid_usd + ${feeUsd}
+        where id = ${ex.follow_id}`;
+      await t`
+        insert into follow_daily_pnl (follow_id, day, realized_pnl_usd, volume_usd)
+        values (${ex.follow_id}, ${day}::date, ${pnl}, ${usdValue ?? 0})
+        on conflict (follow_id, day) do update set realized_pnl_usd = follow_daily_pnl.realized_pnl_usd + excluded.realized_pnl_usd,
+          volume_usd = follow_daily_pnl.volume_usd + excluded.volume_usd`;
     } else {
-      const s = applySell(pos, actualIn, usdValue ?? 0);
-      next = s.position;
-      pnl = usdValue === null ? 0 : s.pnlUsd;
+      // Own position (Intent, manual, imported). Tokens that LENS has no cost for are sold without a PnL figure.
+      const [row] = await t<{ quantity: string; cost_basis_usd: string; realized_pnl_usd: string }[]>`
+        select quantity, cost_basis_usd, realized_pnl_usd from own_positions where user_id = ${ex.follower_id} and mint = ${token} for update`;
+      const pos: CostPosition = row
+        ? { quantity: BigInt(row.quantity), costBasisUsd: Number(row.cost_basis_usd), realizedPnlUsd: Number(row.realized_pnl_usd) }
+        : EMPTY_POSITION;
+      if (plan.side === 'buy') {
+        next = applyBuy(pos, actualOut, usdValue ?? 0);
+      } else {
+        const tracked = pos.quantity < actualIn ? pos.quantity : actualIn;
+        if (tracked > 0n) {
+          const proceeds = (usdValue ?? 0) * (Number(tracked) / Number(actualIn));
+          const s = applySell(pos, tracked, proceeds);
+          next = s.position;
+          pnl = usdValue === null ? 0 : s.pnlUsd;
+        } else {
+          next = pos;
+          pnlKnown = false;
+        }
+      }
+      if (row || plan.side === 'buy') {
+        await t`
+          insert into own_positions (user_id, mint, quantity, cost_basis_usd, realized_pnl_usd, opened_at, updated_at)
+          values (${ex.follower_id}, ${token}, ${next.quantity.toString()}, ${next.costBasisUsd}, ${next.realizedPnlUsd}, ${new Date(tsMs)}, now())
+          on conflict (user_id, mint) do update set quantity = excluded.quantity, cost_basis_usd = excluded.cost_basis_usd,
+            realized_pnl_usd = excluded.realized_pnl_usd,
+            opened_at = case when own_positions.quantity = 0 then excluded.opened_at else own_positions.opened_at end, updated_at = now()`;
+      }
     }
     await t`
-      insert into follower_positions (follow_id, mint, quantity, cost_basis_usd, realized_pnl_usd, opened_at, updated_at)
-      values (${ex.follow_id}, ${token}, ${next.quantity.toString()}, ${next.costBasisUsd}, ${next.realizedPnlUsd}, ${new Date(tsMs)}, now())
-      on conflict (follow_id, mint) do update set quantity = excluded.quantity, cost_basis_usd = excluded.cost_basis_usd,
-        realized_pnl_usd = excluded.realized_pnl_usd, updated_at = now()`;
-    await t`
-      update follows set realized_pnl_usd = realized_pnl_usd + ${pnl},
-        high_water_mark_usd = greatest(high_water_mark_usd, ${plan.fee.charged ? plan.hwmAfterUsd : 0}),
-        fees_paid_usd = fees_paid_usd + ${feeUsd}
-      where id = ${ex.follow_id}`;
-    await t`
-      insert into follow_daily_pnl (follow_id, day, realized_pnl_usd, volume_usd)
-      values (${ex.follow_id}, (${new Date(tsMs)})::date, ${pnl}, ${usdValue ?? 0})
-      on conflict (follow_id, day) do update set realized_pnl_usd = follow_daily_pnl.realized_pnl_usd + excluded.realized_pnl_usd,
-        volume_usd = follow_daily_pnl.volume_usd + excluded.volume_usd`;
+      insert into user_daily_pnl (user_id, day, realized_pnl_usd, volume_usd)
+      values (${ex.follower_id}, ${day}::date, ${pnl}, ${usdValue ?? 0})
+      on conflict (user_id, day) do update set realized_pnl_usd = user_daily_pnl.realized_pnl_usd + excluded.realized_pnl_usd,
+        volume_usd = user_daily_pnl.volume_usd + excluded.volume_usd`;
+    if (plan.side === 'sell' && next.quantity === 0n) {
+      // Position closed: other exit rules on it have nothing left to manage.
+      await t`
+        update exit_rules set status = 'cancelled', last_error = 'position_closed', updated_at = now()
+        where user_id = ${ex.follower_id} and follow_id is not distinct from ${ex.follow_id} and mint = ${token}
+          and status in ('active', 'disabled') and id is distinct from ${ex.exit_rule_id}`;
+    }
     if (plan.fee.charged && plan.fee.mint) {
       for (const [role, recipient, raw, usd] of [
         ['creator', plan.fee.creatorWallet, plan.fee.creatorRaw, plan.fee.creatorFeeUsd],
@@ -179,14 +234,15 @@ export async function finalizeExecution(sql: Sql, executionId: string): Promise<
     }
     await t`
       update copy_executions set status = 'confirmed', actual_in_amount = ${actualIn.toString()}, actual_out_amount = ${actualOut.toString()},
-        usd_value = ${usdValue}, realized_pnl_usd = ${plan.side === 'sell' ? pnl : null}, network_fee_lamports = ${tx.meta?.fee ?? 0},
+        usd_value = ${usdValue}, realized_pnl_usd = ${plan.side === 'sell' && pnlKnown ? pnl : null}, network_fee_lamports = ${tx.meta?.fee ?? 0},
         realized_slippage_bps = ${Math.round((1 - Number(actualOut) / Number(plan.quotedOut)) * 10_000)},
         confirmed_at = now(), updated_at = now()
       where id = ${ex.id}`;
     await t`insert into audit_log (actor_id, actor_kind, action, entity, entity_id, detail)
-            values (${ex.follower_id}, 'user', 'copy.confirmed', 'copy_execution', ${ex.id}, ${t.json({ signature: ex.signature, feeUsd } as never)})`;
+            values (${ex.follower_id}, 'user', ${ex.source + '.confirmed'}, 'copy_execution', ${ex.id}, ${t.json({ signature: ex.signature, feeUsd } as never)})`;
   });
-  await notify(sql, ex.follower_id, 'execution_confirmed', { executionId: ex.id, signature: ex.signature });
+  await settleExecution(sql, ex.id);
+  await notify(sql, ex.follower_id, 'execution_confirmed', { executionId: ex.id, signature: ex.signature, source: ex.source });
   return true;
 }
 
@@ -194,6 +250,7 @@ export async function finalizeExecution(sql: Sql, executionId: string): Promise<
 export async function reconcileExecutions(sql: Sql) {
   await sql`update copy_executions set status = 'expired', updated_at = now()
             where status = 'awaiting_signature' and expires_at < now()`;
+  await settleAll(sql);
   const pending = await sql<{ id: string; signature: string; plan: ExecutionPlan | null }[]>`
     select id, signature, plan from copy_executions where status = 'submitted' and updated_at < now() - interval '15 seconds' limit 50`;
   if (pending.length === 0) return;
@@ -208,4 +265,5 @@ export async function reconcileExecutions(sql: Sql) {
       await sql`update copy_executions set status = 'expired', error_code = 'blockhash_expired', updated_at = now() where id = ${p.id}`;
     }
   }
+  await settleAll(sql);
 }

@@ -9,5 +9,6 @@ export default defineConfig({
       'server-only': path.resolve(import.meta.dirname, 'test/stubs/server-only.ts'),
     },
   },
-  test: { environment: 'node', testTimeout: 30_000, hookTimeout: 30_000 },
+  // Integration suites reset the same test database, so files run one at a time.
+  test: { environment: 'node', testTimeout: 30_000, hookTimeout: 30_000, fileParallelism: false },
 });

@@ -61,6 +61,23 @@ interface JupToken {
   audit?: { mintAuthorityDisabled?: boolean; freezeAuthorityDisabled?: boolean };
 }
 
+function toTokenInfo(t: JupToken): TokenInfo | null {
+  if (typeof t.decimals !== 'number') return null;
+  const flags: string[] = [];
+  if (t.audit?.mintAuthorityDisabled === false) flags.push('mint_authority');
+  if (t.audit?.freezeAuthorityDisabled === false) flags.push('freeze_authority');
+  return {
+    mint: fromJupMint(t.id),
+    symbol: t.symbol ?? null,
+    name: t.name ?? null,
+    decimals: t.decimals,
+    logoUrl: t.icon ?? null,
+    liquidityUsd: typeof t.liquidity === 'number' ? t.liquidity : null,
+    verified: Boolean(t.isVerified),
+    riskFlags: flags,
+  };
+}
+
 /** Token metadata, liquidity and safety flags (Jupiter Tokens API v2). */
 export async function getTokenInfo(mints: string[]): Promise<Map<string, TokenInfo>> {
   const out = new Map<string, TokenInfo>();
@@ -69,23 +86,22 @@ export async function getTokenInfo(mints: string[]): Promise<Map<string, TokenIn
     if (batch.length === 0) continue;
     const list = await jget<JupToken[]>(`/tokens/v2/search?query=${batch.join(',')}`);
     for (const t of list) {
-      if (!batch.includes(t.id) || typeof t.decimals !== 'number') continue;
-      const flags: string[] = [];
-      if (t.audit?.mintAuthorityDisabled === false) flags.push('mint_authority');
-      if (t.audit?.freezeAuthorityDisabled === false) flags.push('freeze_authority');
-      out.set(fromJupMint(t.id), {
-        mint: fromJupMint(t.id),
-        symbol: t.symbol ?? null,
-        name: t.name ?? null,
-        decimals: t.decimals,
-        logoUrl: t.icon ?? null,
-        liquidityUsd: typeof t.liquidity === 'number' ? t.liquidity : null,
-        verified: Boolean(t.isVerified),
-        riskFlags: flags,
-      });
+      if (!batch.includes(t.id)) continue;
+      const info = toTokenInfo(t);
+      if (info) out.set(info.mint, info);
     }
   }
   return out;
+}
+
+/** Search tokens by symbol, name or mint (Jupiter Tokens API v2), most liquid first. */
+export async function searchTokens(query: string, limit = 12): Promise<TokenInfo[]> {
+  const list = await jget<JupToken[]>(`/tokens/v2/search?query=${encodeURIComponent(query)}`);
+  return list
+    .map(toTokenInfo)
+    .filter((t): t is TokenInfo => t !== null)
+    .sort((a, b) => Number(b.verified) - Number(a.verified) || (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0))
+    .slice(0, limit);
 }
 
 export interface JupQuote {

@@ -6,6 +6,7 @@ import type { NewSwap } from '../indexer/process';
 import { refreshTokens } from '../indexer/tokens';
 import { getPrices } from '../solana/jupiter';
 import { assetBalance, walletValueUsd } from './wallet';
+import { checkAccountRisk, riskSnapshot } from '../risk/service';
 
 /** Swaps older than this when detected never become copy signals (we don't chase). */
 const MAX_SIGNAL_LAG_MS = 10 * 60_000;
@@ -111,6 +112,12 @@ export async function fanOut(sql: Sql, signalId: string) {
 
   for (const f of follows) {
     const settings = riskSettingsOf(f);
+    // LENS Risk: account-wide limits sit on top of this follow's own limits (the stricter wins).
+    const snap = await riskSnapshot(sql, f.follower_id).catch(() => null);
+    const acct = snap?.profile?.rules;
+    if (acct?.maxTradeUsd.enabled) settings.maxTradeUsd = Math.min(settings.maxTradeUsd, acct.maxTradeUsd.value);
+    if (acct?.maxSlippageBps.enabled) settings.maxSlippageBps = Math.min(settings.maxSlippageBps, acct.maxSlippageBps.value);
+    if (settings.minTradeUsd > settings.maxTradeUsd) settings.minTradeUsd = settings.maxTradeUsd;
     const allocation = Number(f.allocation_usd);
     const [pos] = await sql<{ quantity: string; cost_basis_usd: string }[]>`
       select quantity, cost_basis_usd from follower_positions where follow_id = ${f.id} and mint = ${token}`;
@@ -185,10 +192,20 @@ export async function fanOut(sql: Sql, signalId: string) {
       } else skipReason = SKIP_TEXT[r.reason] ?? r.reason;
     }
 
+    if (status === 'awaiting_signature' && snap) {
+      const d = await checkAccountRisk(sql, f.follower_id, {
+        source: 'mirror', side: sig.side, tokenMint: token, tradeUsd: plannedUsd, priceImpactBps: null, refId: sig.id,
+      }, snap);
+      if (d.decision !== 'ok') {
+        status = 'skipped';
+        skipReason = d.rule;
+      }
+    }
+
     const inserted = await sql<{ id: string }[]>`
-      insert into copy_executions (signal_id, follow_id, status, skip_reason, input_mint, output_mint, side, planned_usd,
+      insert into copy_executions (user_id, source, signal_id, follow_id, status, skip_reason, input_mint, output_mint, side, planned_usd,
         planned_in_amount, sell_fraction, expires_at)
-      values (${sig.id}, ${f.id}, ${status}::execution_status, ${skipReason}, ${sig.input_mint}, ${sig.output_mint},
+      values (${f.follower_id}, 'mirror', ${sig.id}, ${f.id}, ${status}::execution_status, ${skipReason}, ${sig.input_mint}, ${sig.output_mint},
         ${sig.side}::trade_side, ${plannedUsd}, ${plannedIn === null ? null : plannedIn.toString()}, ${sellFraction},
         ${status === 'awaiting_signature' ? new Date(Date.now() + COPY_SIGNING_WINDOW_SECONDS * 1000) : null})
       on conflict (signal_id, follow_id) do nothing returning id`;

@@ -12,10 +12,10 @@ import {
 } from '@lens/db';
 import { STABLE_MINTS, riskLevel } from '@lens/core';
 import { getPrices } from '../solana/jupiter';
-import type { ActivityView, DashboardView, Repository, StrategyDetail, StrategySummary, TradingStyle, Verification } from './types';
+import type { ActivityView, PendingCopyView, DashboardView, Repository, StrategyDetail, StrategySummary, TradingStyle, Verification } from './types';
 
-const num = (v: string | number | null | undefined): number | null => (v === null || v === undefined ? null : Number(v));
-const sym = (mint: string, symbol: string | null | undefined) => symbol ?? (mint === 'SOL' ? 'SOL' : `${mint.slice(0, 4)}…`);
+export const num = (v: string | number | null | undefined): number | null => (v === null || v === undefined ? null : Number(v));
+export const sym = (mint: string, symbol: string | null | undefined) => symbol ?? (mint === 'SOL' ? 'SOL' : `${mint.slice(0, 4)}…`);
 
 function verificationOf(row: StrategyRow): Verification {
   if (row.verification === 'verified') return 'verified';
@@ -197,53 +197,7 @@ export const liveRepository: Repository = {
       };
     });
 
-    const execs = await sql<
-      {
-        id: string; status: string; skip_reason: string | null; error_code: string | null; side: 'buy' | 'sell'; input_mint: string; output_mint: string;
-        actual_in_amount: string | null; actual_out_amount: string | null; usd_value: string | null; planned_usd: string | null;
-        signature: string | null; created_at: Date; confirmed_at: Date | null; expires_at: Date | null; strategy_slug: string; strategy_name: string;
-        in_symbol: string | null; in_decimals: number | null; out_symbol: string | null; out_decimals: number | null; fee_usd: string | null;
-      }[]
-    >`
-      select e.id, e.status, e.skip_reason, e.error_code, e.side, e.input_mint, e.output_mint, e.actual_in_amount, e.actual_out_amount,
-             e.usd_value, e.planned_usd, e.signature, e.created_at, e.confirmed_at, e.expires_at, s.slug as strategy_slug, s.name as strategy_name,
-             ti.symbol as in_symbol, ti.decimals as in_decimals, tout.symbol as out_symbol, tout.decimals as out_decimals,
-             (select sum(usd_value) from fee_ledger l where l.execution_id = e.id) as fee_usd
-      from copy_executions e join follows f on f.id = e.follow_id join strategies s on s.id = f.strategy_id
-      left join tokens ti on ti.mint = e.input_mint left join tokens tout on tout.mint = e.output_mint
-      where f.follower_id = ${user.id}
-      order by e.created_at desc limit 200`;
-    const scale = (a: string | null, d: number | null) => (a === null ? 0 : Number(a) / 10 ** (d ?? 0));
-    const activity: ActivityView[] = execs
-      .filter((e) => ['confirmed', 'skipped', 'failed', 'expired', 'submitted'].includes(e.status))
-      .map((e) => ({
-        id: e.id,
-        ts: (e.confirmed_at ?? e.created_at).getTime(),
-        strategySlug: e.strategy_slug,
-        strategyName: e.strategy_name,
-        side: e.side,
-        status: e.status as ActivityView['status'],
-        reason: e.skip_reason ?? e.error_code,
-        input: { mint: e.input_mint, symbol: sym(e.input_mint, e.in_symbol), amount: scale(e.actual_in_amount, e.in_decimals) },
-        output: { mint: e.output_mint, symbol: sym(e.output_mint, e.out_symbol), amount: scale(e.actual_out_amount, e.out_decimals) },
-        usdValue: num(e.usd_value) ?? num(e.planned_usd),
-        feeUsd: num(e.fee_usd),
-        signature: e.signature,
-      }));
-    const now = Date.now();
-    const pending = execs
-      .filter((e) => e.status === 'awaiting_signature' && e.expires_at && e.expires_at.getTime() > now)
-      .map((e) => ({
-        id: e.id,
-        strategySlug: e.strategy_slug,
-        strategyName: e.strategy_name,
-        side: e.side,
-        input: { mint: e.input_mint, symbol: sym(e.input_mint, e.in_symbol) },
-        output: { mint: e.output_mint, symbol: sym(e.output_mint, e.out_symbol) },
-        plannedUsd: num(e.planned_usd),
-        expiresAt: e.expires_at!.getTime(),
-        detectedAt: e.created_at.getTime(),
-      }));
+    const { activity, pending } = await executionFeed(sql, user.id);
 
     const earningRows = await sql<{ slug: string; name: string; followers: number; earned: string | null; payments: number }[]>`
       select s.slug, s.name,
@@ -302,6 +256,83 @@ export const liveRepository: Repository = {
       feesPaidUsd: followViews.reduce((t, f) => t + f.feesPaidUsd, 0),
     };
   },
+};
+
+
+/** Executions of every source (Mirror, Exit, Intent, manual) for one user: activity feed and signing queue. */
+export async function executionFeed(sql: ReturnType<typeof getSql>, userId: string): Promise<{ activity: ActivityView[]; pending: PendingCopyView[] }> {
+  const execs = await sql<
+    {
+      id: string; status: string; skip_reason: string | null; error_code: string | null; side: 'buy' | 'sell'; input_mint: string; output_mint: string;
+      actual_in_amount: string | null; actual_out_amount: string | null; usd_value: string | null; planned_usd: string | null;
+      signature: string | null; created_at: Date; confirmed_at: Date | null; expires_at: Date | null; strategy_slug: string | null; strategy_name: string | null;
+      in_symbol: string | null; in_decimals: number | null; out_symbol: string | null; out_decimals: number | null; fee_usd: string | null;
+      source: ActivityView['source']; exit_kind: string | null; intent_trigger: { type: string } | null; trigger_price_usd: string | null;
+    }[]
+  >`
+    select e.id, e.status, e.skip_reason, e.error_code, e.side, e.input_mint, e.output_mint, e.actual_in_amount, e.actual_out_amount,
+           e.usd_value, e.planned_usd, e.signature, e.created_at, e.confirmed_at, e.expires_at, s.slug as strategy_slug, s.name as strategy_name,
+           ti.symbol as in_symbol, ti.decimals as in_decimals, tout.symbol as out_symbol, tout.decimals as out_decimals,
+           (select sum(usd_value) from fee_ledger l where l.execution_id = e.id) as fee_usd,
+           e.source, x.kind::text as exit_kind, i.trigger as intent_trigger, e.trigger_price_usd
+    from copy_executions e left join follows f on f.id = e.follow_id left join strategies s on s.id = f.strategy_id
+    left join exit_rules x on x.id = e.exit_rule_id left join intents i on i.id = e.intent_id
+    left join tokens ti on ti.mint = e.input_mint left join tokens tout on tout.mint = e.output_mint
+    where e.user_id = ${userId}
+    order by e.created_at desc limit 200`;
+  const labelOf = (e: (typeof execs)[number]) =>
+    e.source === 'mirror'
+      ? (e.strategy_name ?? 'Mirror')
+      : e.source === 'exit'
+        ? `Exit · ${EXIT_LABEL[e.exit_kind ?? ''] ?? 'rule'}${e.strategy_name ? ` · ${e.strategy_name}` : ''}`
+        : e.source === 'intent'
+          ? `Intent · ${e.intent_trigger?.type === 'price' ? 'price condition' : e.intent_trigger?.type === 'recurring' ? 'recurring' : 'scheduled'}`
+          : `Manual close${e.strategy_name ? ` · ${e.strategy_name}` : ''}`;
+  const scale = (a: string | null, d: number | null) => (a === null ? 0 : Number(a) / 10 ** (d ?? 0));
+  const activity: ActivityView[] = execs
+    .filter((e) => ['confirmed', 'skipped', 'failed', 'expired', 'submitted'].includes(e.status))
+    .map((e) => ({
+      id: e.id,
+      ts: (e.confirmed_at ?? e.created_at).getTime(),
+      source: e.source,
+      label: labelOf(e),
+      strategySlug: e.strategy_slug,
+      strategyName: e.strategy_name,
+      side: e.side,
+      status: e.status as ActivityView['status'],
+      reason: e.skip_reason ?? e.error_code,
+      input: { mint: e.input_mint, symbol: sym(e.input_mint, e.in_symbol), amount: scale(e.actual_in_amount, e.in_decimals) },
+      output: { mint: e.output_mint, symbol: sym(e.output_mint, e.out_symbol), amount: scale(e.actual_out_amount, e.out_decimals) },
+      usdValue: num(e.usd_value) ?? num(e.planned_usd),
+      feeUsd: num(e.fee_usd),
+      signature: e.signature,
+    }));
+  const now = Date.now();
+  const pending = execs
+    .filter((e) => e.status === 'awaiting_signature' && e.expires_at && e.expires_at.getTime() > now)
+    .map((e) => ({
+      id: e.id,
+      source: e.source,
+      label: labelOf(e),
+      triggerPriceUsd: num(e.trigger_price_usd),
+      strategySlug: e.strategy_slug,
+      strategyName: e.strategy_name,
+      side: e.side,
+      input: { mint: e.input_mint, symbol: sym(e.input_mint, e.in_symbol) },
+      output: { mint: e.output_mint, symbol: sym(e.output_mint, e.out_symbol) },
+      plannedUsd: num(e.planned_usd),
+      expiresAt: e.expires_at!.getTime(),
+      detectedAt: e.created_at.getTime(),
+    }));
+  return { activity, pending };
+}
+
+export const EXIT_LABEL: Record<string, string> = {
+  take_profit: 'take profit',
+  stop_loss: 'stop loss',
+  trailing_stop: 'trailing stop',
+  ladder: 'partial take profit',
+  gradual: 'gradual exit',
 };
 
 function emptyDashboard(): DashboardView {

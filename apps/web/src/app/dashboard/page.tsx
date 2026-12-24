@@ -1,31 +1,16 @@
 import type { Metadata } from 'next';
-import { Dashboard } from '@/components/dashboard';
-import { SignInPanel } from '@/components/sign-in-panel';
-import { PageIntro } from '@/components/ui';
+import { Overview } from '@/components/dashboard';
 import { getRepository } from '@/server/data';
-import { currentSession } from '@/server/auth/request';
+import { dashboardUser } from '@/server/data/page-context';
+import { getTrackedPositions, getTradingSummary } from '@/server/data/trading';
 
 export const metadata: Metadata = { title: 'Dashboard' };
-export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
+  const ctx = await dashboardUser();
+  if (ctx.kind !== 'ok') return null;
   const repo = await getRepository();
-  const session = await currentSession();
-  const data = await repo.getDashboard(session?.wallet ?? null);
-  return (
-    <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6">
-      <PageIntro eyebrow="Portfolio" title="Dashboard">
-        Your followed strategies, copies waiting for your signature, positions and profit share.
-      </PageIntro>
-      <div className="mt-10">
-        {!repo.configured ? (
-          <p className="text-sm text-muted">The dashboard opens once the LENS database is configured.</p>
-        ) : data ? (
-          <Dashboard data={data} now={Date.now()} />
-        ) : (
-          <SignInPanel title="Sign in to view your dashboard" body="Connect your Solana wallet and sign a message to prove ownership." />
-        )}
-      </div>
-    </div>
-  );
+  const [data, positions, summary] = await Promise.all([repo.getDashboard(ctx.wallet), getTrackedPositions(ctx.sql, ctx.userId), getTradingSummary(ctx.sql, ctx.userId)]);
+  if (!data) return null;
+  return <Overview data={data} positions={positions} summary={summary} now={Date.now()} />;
 }

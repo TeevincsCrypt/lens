@@ -53,11 +53,45 @@ configured"); nothing is invented.
    (compute-budget changes excepted), broadcast, confirmed, and booked:
    position, realized PnL, high-water mark, fee ledger.
 
+## Risk, Exit and Intent
+
+Three tools that share the copy pipeline's execution, positions, ledger and signing
+queue, and work with or without Mirror. Design notes: [`docs/RISK_EXIT_INTENT.md`](docs/RISK_EXIT_INTENT.md).
+
+* **LENS Risk.** Risk profiles cap trade size, daily loss, allocation, per-token exposure,
+  slippage, token liquidity and drawdown across every source. The account-wide
+  **Pause trading**, **Stop all** and **Resume** controls sit on every dashboard page. The
+  Risk page also lists the token approvals other apps hold on the wallet and revokes them.
+* **LENS Exit.** Take profit, stop loss, trailing stop, partial take profit (ladder) and
+  gradual exits on mirrored positions, intent buys, or holdings tracked with the
+  user's own entry price. Positions can also be closed manually.
+* **LENS Intent.** Buy or sell when a price is reached, at a set time, or on a daily,
+  weekly or monthly schedule, with optional price and liquidity conditions.
+
+Execution is **assisted**. A triggered rule or intent prepares one swap that waits
+5 minutes for the user's signature, and nothing runs unattended. Rules are evaluated by
+`/api/cron/monitor`, by the open dashboard (every 15 s) and by the daily sync. For
+minute-level checks with the dashboard closed, schedule the monitor from Supabase:
+
+```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+select cron.schedule('lens-monitor', '* * * * *', $$
+  select net.http_get(
+    url := 'https://<your-domain>/api/cron/monitor',
+    headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET>')
+  );
+$$);
+```
+
+Keep the secret out of the repository: paste it in the Supabase SQL editor, or store it
+in Supabase Vault and read it with `vault.decrypted_secrets`.
+
 ## Tests
 
 ```bash
 pnpm test                                             # unit tests (DB tests skip without a DB)
-TEST_DATABASE_URL=postgres://… pnpm test              # + Postgres integration tests, incl. the full copy pipeline
+TEST_DATABASE_URL=postgres://… pnpm test              # + Postgres integration tests: copy pipeline, risk, exits, intents
 pnpm typecheck && pnpm build
 BASE=http://localhost:3000 node apps/web/test/e2e-auth.mjs   # sign-in, listing and follow guards on a running server
 ```
@@ -66,7 +100,7 @@ BASE=http://localhost:3000 node apps/web/test/e2e-auth.mjs   # sign-in, listing 
 
 * **Web → Vercel.** Root directory `apps/web`. Set the variables in
   [`.env.example`](.env.example). `apps/web/vercel.json` schedules the daily
-  sync cron.
+  sync cron; schedule `/api/cron/monitor` every minute as shown above.
 * **Database → Supabase.** Use the transaction pooler string (port 6543) as
   `DATABASE_URL`; run `pnpm db:migrate` with the session string
   (`DATABASE_URL_DIRECT`, port 5432) before each deploy that adds a migration.

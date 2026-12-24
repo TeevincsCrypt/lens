@@ -43,3 +43,28 @@ export function secretMatches(given: string | null, expected: string | undefined
   for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
   return diff === 0;
 }
+
+export interface UserCtx {
+  sql: Sql;
+  userId: string;
+  wallet: string;
+}
+
+/** Session-scoped route: same-origin check for writes, signed-in user, uniform errors. */
+export async function userRoute(req: Request, fn: (ctx: UserCtx) => Promise<Response>, opts: { write?: boolean } = { write: true }) {
+  const { isSameOrigin } = await import('./auth/request');
+  if (opts.write !== false && !isSameOrigin(req)) return json({ error: 'forbidden' }, 403);
+  const ctx = await requireUser();
+  if (ctx instanceof Response) return ctx;
+  try {
+    return await fn(ctx);
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+export async function readJson(req: Request): Promise<unknown> {
+  return req.json().catch(() => null);
+}
+
+export const invalid = (issues?: unknown) => json({ error: 'invalid_request', message: 'Some fields are missing or invalid.', issues }, 400);

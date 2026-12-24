@@ -78,12 +78,16 @@ export interface StrategyDetail extends StrategySummary {
 }
 
 export type ExecutionStatus = 'confirmed' | 'skipped' | 'failed' | 'expired' | 'submitted';
+export type ExecutionSource = 'mirror' | 'exit' | 'intent' | 'manual';
 
 export interface ActivityView {
   id: string;
   ts: number;
-  strategySlug: string;
-  strategyName: string;
+  source: ExecutionSource;
+  /** What created it: strategy name, exit rule type, intent or manual close. */
+  label: string;
+  strategySlug: string | null;
+  strategyName: string | null;
   side: 'buy' | 'sell' | 'swap';
   status: ExecutionStatus;
   reason: string | null;
@@ -112,11 +116,14 @@ export interface FollowView {
   since: number;
 }
 
-/** A copy waiting for the follower's signature (assisted mode). */
+/** An execution (copy, exit, intent or manual close) waiting for the user's signature. */
 export interface PendingCopyView {
   id: string;
-  strategySlug: string;
-  strategyName: string;
+  source: ExecutionSource;
+  label: string;
+  strategySlug: string | null;
+  strategyName: string | null;
+  triggerPriceUsd: number | null;
   side: 'buy' | 'sell' | 'swap';
   input: TokenRef;
   output: TokenRef;
