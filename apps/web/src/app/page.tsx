@@ -43,7 +43,7 @@ export default async function Home() {
         <Spotlight />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-b from-transparent via-white/70 to-white" aria-hidden />
 
-        <div className="relative z-10 mx-auto max-w-7xl px-4 pt-16 sm:px-6 sm:pt-24">
+        <div className="relative z-10 mx-auto max-w-7xl px-4 pt-32 sm:px-6 sm:pt-40">
           <Link
             href="/methodology#security"
             style={d(0)}

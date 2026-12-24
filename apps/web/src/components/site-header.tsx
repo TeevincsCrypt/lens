@@ -17,9 +17,27 @@ const NAV = [
 export function SiteHeader() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  // Transparent over the page. On the landing page it floats over the dark hero (light text);
+  // once scrolled, or on light pages, it becomes frosted glass with dark text.
+  const overHero = path === '/' && !scrolled && !open;
+  const glass = scrolled || open;
   return (
-    <header className="theme-night sticky top-0 z-40 border-b border-line bg-bg">
+    <header
+      className={cx(
+        'sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter] duration-300',
+        overHero ? 'theme-night border-transparent bg-transparent' : 'theme-day',
+        !overHero && (glass ? 'border-line/70 bg-bg/70 backdrop-blur-xl backdrop-saturate-150' : 'border-transparent bg-transparent'),
+        path === '/' && '-mb-16',
+      )}
+    >
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-4 sm:px-6">
         <Link href="/" aria-label="LENS home" className="shrink-0">
           <Logo />
