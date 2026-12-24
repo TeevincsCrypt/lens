@@ -11,7 +11,16 @@ import { getRepository } from '@/server/data';
 
 export const dynamic = 'force-dynamic';
 
-const VENUES = ['Jupiter', 'Raydium', 'Orca', 'Meteora', 'Phoenix', 'Pump.fun', 'Lifinity', 'OpenBook'];
+const VENUES = [
+  { name: 'Jupiter', logo: '/venues/jupiter.webp' },
+  { name: 'Raydium', logo: '/venues/raydium.webp' },
+  { name: 'Orca', logo: '/venues/orca.webp' },
+  { name: 'Meteora', logo: '/venues/meteora.webp' },
+  { name: 'Phoenix', logo: '/venues/phoenix.webp' },
+  { name: 'Pump.fun', logo: '/venues/pumpfun.webp' },
+  { name: 'Lifinity', logo: '/venues/lifinity.webp' },
+  { name: 'OpenBook', logo: '/venues/openbook.webp' },
+];
 
 const STEPS = [
   ['01', 'Discover', 'Compare creators on verified on-chain history: return, drawdown, consistency, hold time and sample size. Never profit alone.'],
@@ -99,7 +108,21 @@ export default async function Home() {
         <div className="relative mt-6 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_15%,#000_85%,transparent)]">
           <div className="marquee flex w-max gap-14 pr-14">
             {[...VENUES, ...VENUES].map((v, i) => (
-              <span key={i} aria-hidden={i >= VENUES.length} className="font-display whitespace-nowrap text-2xl font-semibold text-faint/70">{v}</span>
+              <span
+                key={i}
+                aria-hidden={i >= VENUES.length}
+                className="group flex items-center gap-3 whitespace-nowrap opacity-80 transition-opacity hover:opacity-100"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={v.logo}
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="size-8 rounded-[10px] shadow-sm ring-1 ring-line"
+                />
+                <span className="font-display text-2xl font-semibold text-faint group-hover:text-muted">{v.name}</span>
+              </span>
             ))}
           </div>
         </div>
