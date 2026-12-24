@@ -41,6 +41,11 @@ const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolv
 if (isMain) {
   const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
   if (!url) {
+    // Deploy builds without a database (e.g. previews) skip migrations instead of failing.
+    if (process.argv.includes('--if-configured')) {
+      console.log('No DATABASE_URL: skipping migrations.');
+      process.exit(0);
+    }
     console.error('Set DATABASE_URL (or DATABASE_URL_DIRECT for a non-pooled connection).');
     process.exit(1);
   }
