@@ -40,8 +40,8 @@ body{font-family:T;-webkit-font-smoothing:antialiased;color:#0E0D2B}
   box-shadow:0 6px 16px -6px rgb(91 63 243/.7)}
 `;
 
-const markDark = svg('lens-mark-dark-transparent');
-const markLight = svg('lens-mark-light-transparent');
+const markDark = svg('lens-mark-white');
+const markLight = svg('lens-mark-navy');
 
 // Product-style cards (illustrative UI, no performance figures).
 const cards = (x, y, s = 1) => `

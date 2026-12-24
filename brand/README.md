@@ -11,10 +11,15 @@ vectors (no font), so it renders the same everywhere.
 
 | File | Use |
 | --- | --- |
-| `lens-mark-light.svg` | Navy outlines + violet disc on white. The default, and the X profile photo |
-| `lens-mark-dark.svg` | White outlines + violet disc on navy |
-| `lens-mark-*-transparent.svg` | No background rectangle, for placing on matching surfaces |
+| `lens-mark-navy.svg` | Navy outlines + violet lens, transparent. For light surfaces; the X profile photo |
+| `lens-mark-white.svg` | White outlines + violet lens, transparent. For navy and photographic surfaces |
 | `social/lockup-light.png`, `social/lockup-dark.png` | Mark + LENS wordmark |
+
+The mark has no background: the ring interiors are empty, and the overlaps are cut out of the
+geometry (the left ring stops behind the violet lens; the violet lens is cut where the right lens
+sits in front). Never place it on a filled tile or badge to make it read; pick the navy or white
+version for the surface instead. The favicon (`apps/web/src/app/icon.svg`) is transparent too and
+switches to white outlines on dark browser tabs.
 
 Keep clear space of at least one lens radius around the mark. Don't recolour the disc, outline,
 add effects or rotate it. In the web app the mark is `components/brand.tsx` (`LensMark`, `Logo`),

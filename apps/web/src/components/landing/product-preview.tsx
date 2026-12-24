@@ -4,7 +4,7 @@ import { pct, qty, reasonLabel, shortAddress, signClass } from '@/lib/format';
 import { LensMark } from '../brand';
 import { Avatar, DemoTag, RiskBadge, VerificationBadge, cx } from '../ui';
 
-/** Static equity curve (return since start), drawn as an ink line on paper. */
+/** Equity curve (return since start), wiped in from the left on load. */
 function Curve({ equity, width = 560, height = 170 }: { equity: StrategyDetail['equity']; width?: number; height?: number }) {
   if (equity.length < 2) return null;
   const base = equity[0]!.index;
@@ -17,7 +17,7 @@ function Curve({ equity, width = 560, height = 170 }: { equity: StrategyDetail['
   const y = (v: number) => pad + (1 - (v - min) / span) * (height - pad * 2);
   const d = r.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="h-[170px] w-full" role="img" aria-label="Equity curve">
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="wipe h-[170px] w-full" role="img" aria-label="Equity curve">
       <defs>
         <linearGradient id="pv-fill" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="var(--color-brand)" stopOpacity="0.18" />
@@ -55,7 +55,7 @@ export function ProductPreview({
     <div className="relative">
       {/* floating callouts, as in a product shot */}
       {detail && m && (
-        <div className="absolute -left-16 bottom-12 z-10 hidden w-60 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
+        <div className="bob absolute -left-16 bottom-12 z-10 hidden w-60 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
           <div className="flex items-center gap-2.5">
             <Avatar name={detail.creatorName} size={28} />
             <div className="min-w-0">
@@ -70,7 +70,7 @@ export function ProductPreview({
         </div>
       )}
       {skipped && (
-        <div className="absolute -right-12 top-28 z-10 hidden w-64 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
+        <div style={{ ['--d' as string]: '-3s' }} className="bob absolute -right-12 top-28 z-10 hidden w-64 rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-float)] lg:block">
           <div className="flex items-center gap-2 text-[11px] font-medium">
             <span className="size-1.5 rounded-full bg-warn" aria-hidden /> Copy skipped · {skipped.output.symbol}
           </div>

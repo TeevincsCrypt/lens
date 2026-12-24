@@ -3,9 +3,15 @@ import { pct, qty, reasonLabel, relativeTime } from '@/lib/format';
 import { LensMark } from '../brand';
 import { cx } from '../ui';
 
-export function BentoCard({ title, body, children, className }: { title: string; body: string; children: React.ReactNode; className?: string }) {
+export function BentoCard({ title, body, children, className, delay = 0 }: { title: string; body: string; children: React.ReactNode; className?: string; delay?: number }) {
   return (
-    <div className={cx('flex flex-col overflow-hidden rounded-2xl border border-line bg-surface-2', className)}>
+    <div
+      style={{ ['--d' as string]: `${delay}ms` }}
+      className={cx(
+        'reveal group flex flex-col overflow-hidden rounded-3xl border border-line bg-surface-2 transition-[box-shadow,translate] duration-500 hover:-translate-y-1 hover:shadow-[var(--shadow-float)]',
+        className,
+      )}
+    >
       <div className="relative flex min-h-[220px] flex-1 items-center justify-center p-6">{children}</div>
       <div className="px-6 pb-6">
         <h3 className="text-[15px] font-medium">{title}</h3>
@@ -29,14 +35,21 @@ export function VerifyFlow() {
       </div>
       <svg viewBox="0 0 100 120" preserveAspectRatio="none" className="h-[132px] w-full min-w-3" aria-hidden>
         {[16, 60, 104].map((y) => (
-          <path key={y} d={`M0 ${y} C 55 ${y}, 45 60, 100 60`} fill="none" stroke="var(--color-line-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <g key={y}>
+            <path d={`M0 ${y} C 55 ${y}, 45 60, 100 60`} fill="none" stroke="var(--color-line-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <path d={`M0 ${y} C 55 ${y}, 45 60, 100 60`} fill="none" stroke="var(--color-brand)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" className="flow-dash" />
+          </g>
         ))}
       </svg>
-      <span className="theme-night flex size-14 items-center justify-center rounded-2xl bg-bg shadow-[0_12px_30px_-10px_rgb(91_63_243/0.7)]">
-        <LensMark className="h-4 w-auto" />
+      <span className="relative flex size-16 items-center justify-center">
+        <span className="pulse-ring absolute inset-2 rounded-full border border-brand/40" aria-hidden />
+        <span style={{ ['--d' as string]: '1s' }} className="pulse-ring absolute inset-2 rounded-full border border-brand/40" aria-hidden />
+        <span className="relative flex size-16 items-center justify-center rounded-full border border-line bg-surface shadow-[0_12px_30px_-10px_rgb(91_63_243/0.55)]">
+          <LensMark className="h-[18px] w-auto" />
+        </span>
       </span>
       <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-[10px] w-full" aria-hidden>
-        <path d="M0 5 H100" stroke="var(--color-line-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" strokeDasharray="3 3" />
+        <path d="M0 5 H100" stroke="var(--color-brand)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" className="flow-dash" />
       </svg>
       <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-xs shadow-[var(--shadow-card)]">
         {['Return', 'Drawdown', 'Consistency'].map((t) => (
@@ -70,7 +83,7 @@ export function RankPanel({ s }: { s: StrategySummary | undefined }) {
               <span className="num font-medium">{v}</span>
             </div>
             <div className="mt-1 h-1 rounded-full bg-surface-3">
-              <div className="h-1 rounded-full bg-brand" style={{ width: `${Math.max(4, f * 100)}%` }} />
+              <div className="grow h-1 rounded-full bg-brand" style={{ width: `${Math.max(4, f * 100)}%` }} />
             </div>
           </div>
         ))}

@@ -42,8 +42,10 @@ export const viewport: Viewport = { themeColor: '#0b0b26', colorScheme: 'light' 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const demo = dataMode() === 'demo';
   return (
-    <html lang="en" className={`${text.variable} ${display.variable} ${GeistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${text.variable} ${display.variable} ${GeistMono.variable}`}>
       <body className="flex min-h-dvh flex-col font-sans">
+        {/* Marks the document as JS-capable so scroll reveals can start hidden. */}
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
         <Providers>
           <SiteHeader />
           {demo && <DemoBanner />}
