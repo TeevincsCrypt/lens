@@ -1,18 +1,18 @@
 # LENS brand
 
 Deep navy night, a violet aurora, white and lavender for content. Violet is the accent: primary
-actions, emphasis in headlines, and the centre lens of the mark. Green, red and amber appear only
+actions and emphasis in headlines. The mark's centre lens is deep blue. Green, red and amber appear only
 for gains, losses and warnings.
 
 ## Logo
 
-Three overlapping lenses: an outline, a violet disc, and an outline carrying the **L**. It's drawn as
+Three overlapping lenses: an outline, a deep-blue disc, and an outline carrying the **L**. It's drawn as
 vectors (no font), so it renders the same everywhere.
 
 | File | Use |
 | --- | --- |
-| `lens-mark-navy.svg` | Navy outlines + violet lens, transparent. For light surfaces; the X profile photo |
-| `lens-mark-white.svg` | White outlines + violet lens, transparent. For navy and photographic surfaces |
+| `lens-mark-navy.svg` | Navy outlines + deep-blue lens, transparent. For light surfaces; the X profile photo |
+| `lens-mark-white.svg` | White outlines + deep-blue lens, transparent. For navy and photographic surfaces |
 | `social/lockup-light.png`, `social/lockup-dark.png` | Mark + LENS wordmark |
 
 The mark has no background: the ring interiors are empty, and the overlaps are cut out of the
@@ -31,7 +31,8 @@ which follows the surface colours automatically.
 | --- | --- | --- |
 | Night | `#0B0B26` | Header, hero, footer |
 | Ink | `#0E0D2B` | Text on light surfaces |
-| Violet | `#5B3FF3` | Buttons, links, headline emphasis, the mark's centre disc |
+| Deep blue | `#1B33E0` | The mark's centre lens (logo only) |
+| Violet | `#5B3FF3` | Buttons, links, headline emphasis |
 | Violet strong | `#4527E3` | Hover / pressed |
 | Lavender | `#F6F5FF` | Feature cards, secondary surfaces |
 | White | `#FFFFFF` | Page background |
@@ -52,9 +53,11 @@ Both are SIL OFL 1.1 and self-hosted in `apps/web/src/fonts`.
 
 ## Banners and social
 
-Layout: night background, aurora sweeping up from bottom-left, headline top-left (second line in
-violet), white product-UI cards floating on the light. The cards show product behaviour (settings,
-verification, a skipped copy), never performance numbers.
+The X header turns the mark into the scene: the three lenses float over a tilted ledger of Solana
+swaps. The left lens is a thin outline behind; the deep-blue centre lens is glass that magnifies the
+swaps beneath it into focus; the right lens, carrying the L, is frosted glass in front, as in the mark.
+Rows are illustrative examples, never performance claims. Keep the bottom-left quarter clear: the
+profile photo sits there.
 
 | File | Size | Use |
 | --- | --- | --- |

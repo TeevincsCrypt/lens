@@ -225,7 +225,7 @@ export default async function Home() {
       <section className="reveal mx-auto mt-40 max-w-4xl px-4 text-center sm:px-6">
         <svg viewBox="0 0 414 224" className="assemble mx-auto h-14 w-auto text-fg" aria-hidden>
           <path className="l" d={MARK_PATHS.left} fill="none" stroke="currentColor" strokeWidth="12" />
-          <path className="c" d={MARK_PATHS.centre} fill="var(--color-brand)" />
+          <path className="c" d={MARK_PATHS.centre} fill="var(--color-lens)" />
           <g className="r">
             <circle cx="302" cy="112" r="100" fill="none" stroke="currentColor" strokeWidth="12" />
             <path d={MARK_PATHS.L} fill="currentColor" />

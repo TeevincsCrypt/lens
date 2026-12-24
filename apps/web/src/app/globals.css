@@ -13,6 +13,8 @@
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
   --color-night: #0b0b26;
+  /* Deep blue: the centre lens of the logo only. */
+  --color-lens: #1b33e0;
   --color-brand: #5b3ff3;
   --color-brand-strong: #4527e3;
   --color-brand-soft: #eeebff;

@@ -5,7 +5,7 @@ import { cx } from './ui';
  * Outline-only with transparent interiors: the overlaps are cut geometrically
  * (the left ring stops behind the centre disc; the centre disc is cut where the
  * right lens sits in front), so the mark needs no background fill on any surface.
- * Outlines use the current text colour, the centre lens the brand violet.
+ * Outlines use the current text colour, the centre lens deep blue.
  */
 export const MARK_PATHS = {
   left: 'M165.63 27.59A100 100 0 1 0 165.63 196.41',
@@ -13,7 +13,7 @@ export const MARK_PATHS = {
   L: 'M272 68h22v66h46v22h-68z',
 } as const;
 
-export function LensMark({ className, title, centre = 'var(--color-brand)' }: { className?: string; title?: string; centre?: string }) {
+export function LensMark({ className, title, centre = 'var(--color-lens)' }: { className?: string; title?: string; centre?: string }) {
   return (
     <svg viewBox="0 0 414 224" className={className} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
       <path d={MARK_PATHS.left} fill="none" stroke="currentColor" strokeWidth="12" />
