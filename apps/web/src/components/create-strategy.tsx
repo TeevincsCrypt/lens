@@ -1,10 +1,11 @@
 'use client';
 
 import { useWallet } from '@solana/wallet-adapter-react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { shortAddress } from '@/lib/format';
 import { ConnectButton } from './wallet/connect-button';
+import { IndexingProgress } from './indexing-progress';
+import { PROFIT_SHARE } from '@/lib/limits';
 import { useSession } from './wallet/session';
 import { Card, buttonPrimary, cx } from './ui';
 
@@ -15,10 +16,9 @@ const STYLES = [
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
-export function CreateStrategy({ live }: { live: boolean }) {
+export function CreateStrategy({ configured }: { configured: boolean }) {
   const { publicKey } = useWallet();
   const { sessionWallet, signIn, signingIn, error: authError } = useSession();
-  const router = useRouter();
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
@@ -26,8 +26,9 @@ export function CreateStrategy({ live }: { live: boolean }) {
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
 
-  const step = !publicKey ? 0 : !sessionWallet ? 1 : 2;
+  const step = created ? 3 : !publicKey ? 0 : !sessionWallet ? 1 : 2;
   const effectiveSlug = slugTouched ? slug : slugify(name);
   const valid = name.trim().length >= 3 && /^[a-z0-9][a-z0-9-]{2,39}$/.test(effectiveSlug);
 
@@ -45,12 +46,12 @@ export function CreateStrategy({ live }: { live: boolean }) {
         const map: Record<string, string> = {
           slug_taken: 'That URL is taken — choose another.',
           wallet_already_listed: 'This wallet already has an active strategy.',
-          demo_mode: 'This deployment runs in demo mode without a database, so strategies cannot be saved.',
+          not_configured: 'Listing opens once the LENS database is configured.',
           sign_in_required: 'Your session expired. Sign in again.',
         };
         throw new Error(map[body.error] ?? 'Could not create the strategy.');
       }
-      router.push(`/strategies/${body.slug}`);
+      setCreated(body.slug as string);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
@@ -63,7 +64,7 @@ export function CreateStrategy({ live }: { live: boolean }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
       <ol className="space-y-4 text-sm">
-        {['Connect wallet', 'Prove ownership', 'Create profile'].map((s, i) => (
+        {['Connect wallet', 'Prove ownership', 'Create profile', 'Index history'].map((s, i) => (
           <li key={s} className="flex items-center gap-3">
             <span className={stepCls(i)}>{step > i ? '✓' : i + 1}</span>
             <span className={step >= i ? 'text-fg' : 'text-faint'}>{s}</span>
@@ -134,13 +135,20 @@ export function CreateStrategy({ live }: { live: boolean }) {
               After you create the profile, LENS indexes this wallet&apos;s on-chain history. Performance stays hidden until
               indexing completes. Only identifiable spot swaps count; transfers in and out don&apos;t affect returns.
             </div>
-            {!live && <p className="text-sm text-warn">Demo mode: no database is configured, so this form cannot save.</p>}
+            <div className="rounded-lg border border-brand/30 bg-brand/5 p-4 text-xs leading-relaxed text-muted">
+              <span className="font-medium text-fg">You earn {PROFIT_SHARE.creatorBps / 100}% of followers&apos; realized profit.</span>{' '}
+              When a follower closes a copied position at a profit above their high-water mark, {PROFIT_SHARE.creatorBps / 100}% of
+              that profit is paid to this wallet inside the follower&apos;s own signed transaction ({PROFIT_SHARE.platformBps / 100}% goes to LENS).
+              Nothing is charged on losses or on profit that was already charged.
+            </div>
+            {!configured && <p className="text-sm text-warn">Listing opens once the LENS database is configured.</p>}
             {error && <p className="text-sm text-down">{error}</p>}
-            <button type="submit" className={buttonPrimary} disabled={!valid || submitting || !live}>
+            <button type="submit" className={buttonPrimary} disabled={!valid || submitting || !configured}>
               {submitting ? 'Creating…' : 'Create strategy'}
             </button>
           </form>
         )}
+        {step === 3 && created && <IndexingProgress slug={created} />}
       </Card>
     </div>
   );

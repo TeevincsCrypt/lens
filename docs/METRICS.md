@@ -1,9 +1,9 @@
 # Performance Metrics, Verification & Scoring
 
 All metrics are computed by `packages/core/src/performance.ts` from a
-wallet's classified swaps and external flows. The same code runs in the
-indexer (live data) and in demo mode (synthetic data), so the methodology
-shown to users is the methodology in production.
+wallet's classified swaps and external flows, by the indexer
+(`apps/web/src/server/indexer/analytics.ts`), so the methodology shown to
+users is the methodology in production.
 
 ## Cost basis & PnL — FIFO lots
 

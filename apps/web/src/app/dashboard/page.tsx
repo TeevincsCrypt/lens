@@ -15,10 +15,12 @@ export default async function DashboardPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6">
       <PageIntro eyebrow="Portfolio" title="Dashboard">
-        {repo.mode === 'demo' ? 'Demo simulation of a follower portfolio.' : 'Your followed strategies, positions and copy activity.'}
+        Your followed strategies, copies waiting for your signature, positions and profit share.
       </PageIntro>
       <div className="mt-10">
-        {data ? (
+        {!repo.configured ? (
+          <p className="text-sm text-muted">The dashboard opens once the LENS database is configured.</p>
+        ) : data ? (
           <Dashboard data={data} now={Date.now()} />
         ) : (
           <SignInPanel title="Sign in to view your dashboard" body="Connect your Solana wallet and sign a message to prove ownership." />

@@ -5,3 +5,4 @@ export * from './performance';
 export * from './sizing';
 export * from './risk';
 export * from './scoring';
+export * from './fees';

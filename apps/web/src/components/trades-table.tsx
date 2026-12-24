@@ -16,7 +16,7 @@ export function SideTag({ side }: { side: 'buy' | 'sell' | 'swap' }) {
 }
 
 export function TxLink({ signature }: { signature: string | null }) {
-  if (!signature) return <span className="text-faint" title="Synthetic demo trade — no on-chain transaction">demo</span>;
+  if (!signature) return <span className="text-faint">—</span>;
   return (
     <a
       href={`https://solscan.io/tx/${signature}`}

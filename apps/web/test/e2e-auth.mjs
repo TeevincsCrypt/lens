@@ -1,5 +1,5 @@
-// End-to-end check of SIWS sign-in + strategy creation against a running server.
-// Usage: BASE=http://localhost:3101 node test/e2e-auth.mjs
+// End-to-end check of SIWS sign-in, strategy creation and follow guards against a running
+// server with a database. Usage: BASE=http://localhost:3101 node test/e2e-auth.mjs
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
 
@@ -25,8 +25,7 @@ const cookie = r.headers.get('set-cookie').split(';')[0];
 assert(/HttpOnly/i.test(r.headers.get('set-cookie')), 'session cookie is HttpOnly');
 
 r = await fetch(`${BASE}/api/auth/verify`, { method: 'POST', headers: origin, body: JSON.stringify({ challenge, signature: sig }) });
-const live = process.env.LIVE === '1';
-if (live) assert(r.status === 401, 'replayed challenge rejected (nonce single-use)');
+assert(r.status === 401, 'replayed challenge rejected (nonce single-use)');
 
 r = await fetch(`${BASE}/api/auth/session`, { headers: { cookie } });
 assert((await r.json()).wallet === address, 'session resolves to wallet');
@@ -36,19 +35,19 @@ assert(r.status === 403, 'cross-origin POST rejected');
 
 const slug = `e2e-${Date.now().toString(36)}`;
 r = await fetch(`${BASE}/api/strategies`, { method: 'POST', headers: { ...origin, cookie }, body: JSON.stringify({ name: 'E2E Strategy', slug, style: 'swing', description: 'test' }) });
-if (live) {
-  assert(r.status === 201, 'strategy created for signed-in wallet');
-  r = await fetch(`${BASE}/api/strategies`, { method: 'POST', headers: { ...origin, cookie }, body: JSON.stringify({ name: 'Second', slug: slug + 'b', style: 'swing' }) });
-  assert(r.status === 409, 'second active strategy for same wallet rejected');
-  r = await fetch(`${BASE}/strategies/${slug}`);
-  const html = await r.text();
-  assert(r.ok && html.includes('History is being indexed'), 'new strategy page shows indexing state, no metrics');
-  r = await fetch(`${BASE}/api/strategies`);
-  const list = (await r.json()).strategies;
-  assert(list.some((s) => s.slug === slug && s.metrics === null && s.verification === 'indexing'), 'listed as indexing with metrics hidden');
-} else {
-  assert(r.status === 409, 'demo mode refuses to create strategies');
-}
+assert(r.status === 201, 'strategy created for signed-in wallet');
+r = await fetch(`${BASE}/api/strategies`, { method: 'POST', headers: { ...origin, cookie }, body: JSON.stringify({ name: 'Second', slug: slug + 'b', style: 'swing' }) });
+assert(r.status === 409, 'second active strategy for same wallet rejected');
+r = await fetch(`${BASE}/strategies/${slug}`, { headers: { cookie } });
+const html = await r.text();
+assert(r.ok && html.includes('Indexing on-chain history'), 'creator sees indexing progress, no metrics');
+r = await fetch(`${BASE}/api/strategies`);
+const list = (await r.json()).strategies;
+assert(list.some((s) => s.slug === slug && s.metrics === null && s.verification === 'indexing'), 'listed as indexing with metrics hidden');
+r = await fetch(`${BASE}/api/follows`, { method: 'POST', headers: { ...origin, cookie }, body: JSON.stringify({ slug, allocationUsd: 100, sizing: 'proportional', maxTradeUsd: 20 }) });
+assert(r.status === 400, 'follow without accepting the profit share is rejected');
+r = await fetch(`${BASE}/api/follows`, { method: 'POST', headers: { ...origin, cookie }, body: JSON.stringify({ slug, allocationUsd: 100, sizing: 'proportional', maxTradeUsd: 20, acceptedFees: true }) });
+assert([409, 503].includes(r.status), 'cannot follow your own strategy (503 if the treasury is unset)');
 r = await fetch(`${BASE}/api/strategies`, { method: 'POST', headers: origin, body: JSON.stringify({ name: 'x' }) });
 assert(r.status === 401, 'unauthenticated create rejected');
 console.log('all checks passed');

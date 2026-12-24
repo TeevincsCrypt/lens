@@ -2,7 +2,8 @@ import { DEFAULT_RISK_SETTINGS } from '@lens/core';
 import type { ActivityView, StrategyDetail, StrategySummary } from '@/server/data/types';
 import { pct, qty, reasonLabel, shortAddress, signClass } from '@/lib/format';
 import { LensMark } from '../brand';
-import { Avatar, DemoTag, RiskBadge, VerificationBadge, cx } from '../ui';
+import Link from 'next/link';
+import { Avatar, RiskBadge, VerificationBadge, cx } from '../ui';
 
 /** Equity curve (return since start), wiped in from the left on load. */
 function Curve({ equity, width = 560, height = 170 }: { equity: StrategyDetail['equity']; width?: number; height?: number }) {
@@ -84,11 +85,21 @@ export function ProductPreview({
           <span className="text-xs text-faint">Strategies</span>
           <span className="text-xs text-faint">/</span>
           <span className="truncate text-xs font-medium">{detail?.name ?? 'Marketplace'}</span>
-          <span className="ml-auto"><DemoTag /></span>
+          <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-up"><span className="pulse-ring size-1.5 rounded-full bg-up" aria-hidden />Live</span>
         </div>
 
         {!detail || !m ? (
-          <div className="p-16 text-center text-sm text-muted">No strategies are listed yet. Creators appear here after proving wallet ownership.</div>
+          <div className="px-6 py-16 text-center">
+            <LensMark className="mx-auto h-8 w-auto opacity-80" />
+            <div className="mt-5 font-medium">No verified strategies yet</div>
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+              Creators appear here once they prove wallet ownership and LENS finishes indexing their on-chain history.
+              Nothing is shown until the record is complete.
+            </p>
+            <Link href="/create" className="mt-5 inline-block text-sm font-medium text-brand underline-offset-4 hover:underline">
+              List your strategy and earn 0.7% of follower profit →
+            </Link>
+          </div>
         ) : (
           <div className="grid md:grid-cols-[240px_1fr] xl:grid-cols-[240px_1fr_250px]">
             <aside className="hidden border-r border-line bg-surface-2 p-2 md:block">

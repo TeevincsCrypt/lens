@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { StrategyCard } from '@/components/strategy-card';
 import { ProductPreview } from '@/components/landing/product-preview';
-import { ActivityLog, BentoCard, LimitsList, RankPanel, SizingExample, VerifyFlow } from '@/components/landing/bento';
+import { BentoCard, LimitsList, ProfitShare, RankPanel, SizingExample, VerifyFlow } from '@/components/landing/bento';
 import { CopyFlow } from '@/components/landing/copy-flow';
 import { UnderTheLens } from '@/components/landing/under-the-lens';
 import { RevealObserver, Spotlight } from '@/components/landing/motion';
 import { MARK_PATHS } from '@/components/brand';
-import { DemoTag, buttonPrimary, cx } from '@/components/ui';
+import { Pill, buttonPrimary, cx } from '@/components/ui';
 import { getRepository } from '@/server/data';
 
 export const dynamic = 'force-dynamic';
@@ -24,18 +24,13 @@ const d = (ms: number) => ({ ['--d' as string]: `${ms}ms` });
 export default async function Home() {
   const repo = await getRepository();
   const strategies = await repo.listStrategies();
+  // Fully verified records first, then partial ones; within each, by consistency (never by profit alone).
   const ranked = strategies
-    .filter((s) => s.metrics && s.verification === 'verified')
-    .sort((a, b) => b.metrics!.consistencyScore - a.metrics!.consistencyScore);
+    .filter((s) => s.metrics)
+    .sort((a, b) => Number(b.verification === 'verified') - Number(a.verification === 'verified') || b.metrics!.consistencyScore - a.metrics!.consistencyScore);
   const top = ranked[0];
   const detail = top ? await repo.getStrategy(top.slug) : null;
-  const dash = await repo.getDashboard(null);
-  const activity = dash?.activity ?? [];
   const now = top?.metrics?.asOf ?? Date.now();
-  const logItems = [
-    ...activity.filter((a) => a.status === 'confirmed').slice(0, 2),
-    ...activity.filter((a) => a.status === 'skipped').slice(0, 1),
-  ].sort((a, b) => b.ts - a.ts);
 
   return (
     <div className="overflow-x-clip">
@@ -86,13 +81,15 @@ export default async function Home() {
 
         {/* product shot sitting on the aurora */}
         <div style={d(600)} className="rise theme-day relative z-10 mx-auto mt-16 max-w-6xl px-4 pb-10 sm:mt-20 sm:px-6">
-          <ProductPreview list={ranked.slice(0, 6)} detail={detail} activity={activity} />
+          <ProductPreview list={ranked.slice(0, 6)} detail={detail} activity={[]} />
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 sm:px-6">
         <p className="text-center text-xs text-faint">
-          Product preview rendered from LENS demo data. Synthetic traders, processed by the real analytics engine.
+          {detail
+            ? 'Live: a real listed strategy, computed from its indexed on-chain swaps.'
+            : 'Live view of the LENS marketplace. It fills in as creators list and their history is indexed.'}
         </p>
       </section>
 
@@ -159,8 +156,8 @@ export default async function Home() {
           <BentoCard delay={100} title="Your limits come first" body="Every copy passes your risk rules before it is quoted. A creator can never override them.">
             <LimitsList />
           </BentoCard>
-          <BentoCard delay={200} title="Every copy explained" body="Copied, skipped or failed, each trade carries its reason, so you always know what happened and why.">
-            <ActivityLog items={logItems} now={now} />
+          <BentoCard delay={200} title="Creators earn when you do" body="0.7% of the profit you realize goes to the creator and 0.3% to LENS, only above your previous peak. No profit, no fee.">
+            <ProfitShare />
           </BentoCard>
         </div>
       </section>
@@ -185,7 +182,7 @@ export default async function Home() {
                 <span>
                   <span className="font-medium text-fg">{detail.name}</span> · recent swaps
                 </span>
-                <DemoTag />
+                <Pill tone="up" title="Read from Solana mainnet">On-chain</Pill>
               </div>
               <UnderTheLens trades={detail.recentTrades} now={now} />
             </div>

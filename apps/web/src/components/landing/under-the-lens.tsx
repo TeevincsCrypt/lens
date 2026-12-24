@@ -98,7 +98,7 @@ function Table({ rows, now, sharp, className }: { rows: TradeView[]; now: number
             <td className="num hidden px-5 py-3.5 sm:table-cell">{t.usdValue != null ? usd(t.usdValue) : '—'}</td>
             <td className="hidden px-5 py-3.5 text-muted md:table-cell">{t.venue ?? '—'}</td>
             <td className="px-5 py-3.5 text-right">
-              <span className={cx('mono text-[11px]', sharp ? 'text-brand' : 'text-muted')}>{t.signature ? shortAddress(t.signature) : 'demo'}</span>
+              <span className={cx('mono text-[11px]', sharp ? 'text-brand' : 'text-muted')}>{t.signature ? shortAddress(t.signature) : '—'}</span>
               <span className="block text-[10px] text-faint">{relativeTime(t.ts, now)}</span>
             </td>
           </tr>

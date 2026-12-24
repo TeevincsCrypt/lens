@@ -2,14 +2,19 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { DEFAULT_RISK_SETTINGS, sizeBuy, type SizingModel } from '@lens/core';
 import { usd } from '@/lib/format';
 import { ConnectButton } from './wallet/connect-button';
+import { useSession } from './wallet/session';
+import { PROFIT_SHARE } from '@/lib/limits';
 import { Card, buttonPrimary, buttonSecondary, cx } from './ui';
 
 interface Props {
-  strategy: { slug: string; name: string; creatorName: string; isDemo: boolean; typicalTradePct: number | null };
+  strategy: { slug: string; name: string; creatorName: string; typicalTradePct: number | null };
+  /** False until the LENS treasury wallet is configured: following can't start without it. */
+  feesConfigured: boolean;
 }
 
 const STEPS = ['Allocation', 'Limits', 'Permissions', 'Review'] as const;
@@ -39,8 +44,13 @@ function NumberField(props: {
   );
 }
 
-export function FollowFlow({ strategy }: Props) {
+export function FollowFlow({ strategy, feesConfigured }: Props) {
   const { publicKey } = useWallet();
+  const { sessionWallet, signIn, signingIn, error: authError } = useSession();
+  const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [ackFees, setAckFees] = useState(false);
   const [step, setStep] = useState(0);
   const [allocation, setAllocation] = useState(500);
   const [model, setModel] = useState<SizingModel['kind']>('proportional');
@@ -52,7 +62,8 @@ export function FollowFlow({ strategy }: Props) {
   const [slippageBps, setSlippageBps] = useState(DEFAULT_RISK_SETTINGS.maxSlippageBps);
   const [dailyLoss, setDailyLoss] = useState(50);
   const [drawdownPct, setDrawdownPct] = useState((DEFAULT_RISK_SETTINGS.maxDrawdownPct ?? 0.3) * 100);
-  const [signalAge, setSignalAge] = useState(DEFAULT_RISK_SETTINGS.maxSignalAgeSeconds);
+  // Assisted copies are signed by a person, so detection gets a wider window than automated execution.
+  const [signalAge, setSignalAge] = useState(120);
   const [minLiquidity, setMinLiquidity] = useState(DEFAULT_RISK_SETTINGS.minLiquidityUsd);
   const [ack, setAck] = useState(false);
 
@@ -86,6 +97,42 @@ export function FollowFlow({ strategy }: Props) {
   if (!(exposurePct > 0 && exposurePct <= 100)) errors.push('Token exposure must be between 1% and 100%.');
   if (!(slippageBps >= 1 && slippageBps <= 5000)) errors.push('Slippage must be between 1 and 5000 bps.');
   if (model === 'fixed_pct' && !(fixedPct > 0 && fixedPct <= 100)) errors.push('Fixed % must be between 0 and 100.');
+  if (!(signalAge >= 10 && signalAge <= 600)) errors.push('Signal age must be between 10 and 600 seconds.');
+  if (!(drawdownPct > 0 && drawdownPct <= 100)) errors.push('Pause threshold must be between 1% and 100%.');
+
+  async function confirm() {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch('/api/follows', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          slug: strategy.slug,
+          allocationUsd: allocation,
+          sizing: model,
+          sizingParam: model === 'fixed_amount' ? fixedUsd : model === 'fixed_pct' ? fixedPct / 100 : null,
+          maxTradeUsd: maxTrade,
+          minTradeUsd: minTrade,
+          maxDailyLossUsd: dailyLoss > 0 ? dailyLoss : null,
+          maxTokenExposurePct: exposurePct / 100,
+          maxSlippageBps: slippageBps,
+          minLiquidityUsd: minLiquidity,
+          maxDrawdownPct: drawdownPct / 100,
+          maxSignalAgeSeconds: signalAge,
+          acceptedFees: true,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+      if (!res.ok) throw new Error(body.message ?? (body.error === 'sign_in_required' ? 'Your session expired. Sign in again.' : 'Could not start following.'));
+      router.push('/dashboard');
+      router.refresh();
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : 'Could not start following.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   const reasonText: Record<string, string> = {
     below_minimum: 'skipped — below your minimum',
@@ -146,7 +193,7 @@ export function FollowFlow({ strategy }: Props) {
             <NumberField label="Max exposure to one token" help="Share of your allocation in any single token." value={exposurePct} onChange={setExposurePct} suffix="%" />
             <NumberField label="Max slippage / price impact" help="Quotes above this are skipped; on-chain min-out enforces it." value={slippageBps} onChange={setSlippageBps} suffix="bps" />
             <NumberField label="Max daily loss" help="New buys pause for the day once realized losses reach this." value={dailyLoss} onChange={setDailyLoss} prefix="$" />
-            <NumberField label="Pause at drawdown" help="Following auto-pauses if your copy portfolio falls this far from its peak." value={drawdownPct} onChange={setDrawdownPct} suffix="%" />
+            <NumberField label="Pause at loss" help="Following auto-pauses once realized copy losses reach this share of your allocation." value={drawdownPct} onChange={setDrawdownPct} suffix="%" />
             <NumberField label="Max signal age" help="Trades detected later than this are skipped, never chased." value={signalAge} onChange={setSignalAge} suffix="sec" />
             <NumberField label="Minimum token liquidity" help="Tokens with thinner liquidity are not bought." value={minLiquidity} onChange={setMinLiquidity} prefix="$" step={1000} />
             <p className="text-xs leading-relaxed text-faint sm:col-span-2">
@@ -161,11 +208,12 @@ export function FollowFlow({ strategy }: Props) {
             <div className="rounded-lg border border-fg bg-surface-2 p-4">
               <div className="flex items-center justify-between">
                 <div className="font-medium">Assisted mode</div>
-                <span className="text-xs text-muted">Private beta</span>
+                <span className="text-xs text-up">Live</span>
               </div>
               <p className="mt-1.5 text-sm text-muted">
                 LENS detects the creator&apos;s trade, sizes it with your limits, quotes and simulates it, then asks your
-                wallet to sign. No delegated permission exists — nothing executes without your signature.
+                wallet to sign from your dashboard. No delegated permission exists — nothing executes without your signature,
+                and a copy you don&apos;t sign within 5 minutes simply expires.
               </p>
             </div>
             <div className="rounded-lg border border-line p-4 opacity-70">
@@ -198,9 +246,11 @@ export function FollowFlow({ strategy }: Props) {
                 ['Token exposure cap', `${exposurePct}%`],
                 ['Max slippage', `${slippageBps} bps`],
                 ['Daily loss limit', usd(dailyLoss)],
-                ['Auto-pause drawdown', `${drawdownPct}%`],
+                ['Auto-pause at loss', `${drawdownPct}% of allocation`],
+                ['Max signal age', `${signalAge} s`],
                 ['Execution', 'Assisted (you sign each trade)'],
-                ['Fees', 'Solana network fees. LENS execution fee shown before each signature.'],
+                ['Profit share', `${PROFIT_SHARE.creatorBps / 100}% to ${strategy.creatorName} + ${PROFIT_SHARE.platformBps / 100}% to LENS, of realized profit only`],
+                ['Other costs', 'Solana network fees and DEX route fees, shown before each signature'],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 border-b border-line/60 pb-2">
                   <dt className="text-muted">{k}</dt>
@@ -218,16 +268,44 @@ export function FollowFlow({ strategy }: Props) {
               I understand copy trading can lose money, that my results will differ from the creator&apos;s, and that LENS
               makes no performance guarantee.
             </label>
+            <div className="rounded-lg border border-line bg-surface-2 p-4 text-sm leading-relaxed text-muted">
+              <div className="font-medium text-fg">How the profit share works</div>
+              <ul className="mt-2 space-y-1.5">
+                <li>• It applies only when a copied <em>sell</em> realizes profit, and only on cumulative profit above your
+                  high-water mark for this strategy, so the same profit is never charged twice.</li>
+                <li>• Nothing is charged on buys, on losing trades, or while you are below a previous peak.</li>
+                <li>• The amounts are computed before you sign, from the trade&apos;s guaranteed minimum output, and are paid
+                  as transfers inside that same transaction. You see them in your wallet before approving.</li>
+                <li>• Fee terms are locked when you follow and can&apos;t be raised on this follow later.</li>
+              </ul>
+            </div>
+            <label className="flex items-start gap-3 text-sm text-muted">
+              <input type="checkbox" checked={ackFees} onChange={(e) => setAckFees(e.target.checked)} className="mt-1" />
+              I agree to pay {PROFIT_SHARE.creatorBps / 100}% of realized copy profit to the creator and {PROFIT_SHARE.platformBps / 100}% to LENS, as described above.
+            </label>
             {!publicKey ? (
               <ConnectButton />
+            ) : !sessionWallet ? (
+              <div>
+                <button className={buttonPrimary} disabled={signingIn} onClick={() => void signIn()}>
+                  {signingIn ? 'Check your wallet…' : 'Sign in to follow'}
+                </button>
+                {authError && <p className="mt-2 text-sm text-down">{authError}</p>}
+              </div>
             ) : (
-              <button disabled className={buttonPrimary} title="Copy execution is not live yet">
-                {strategy.isDemo ? 'Demo strategy — following disabled' : 'Following opens with the private beta'}
+              <button
+                className={buttonPrimary}
+                disabled={!ack || !ackFees || errors.length > 0 || submitting || !feesConfigured}
+                onClick={() => void confirm()}
+              >
+                {submitting ? 'Starting…' : `Follow ${strategy.name}`}
               </button>
             )}
+            {!feesConfigured && <p className="text-sm text-warn">Following opens once the LENS treasury wallet is configured.</p>}
+            {submitError && <p className="text-sm text-down">{submitError}</p>}
             <p className="text-xs text-faint">
-              Copy execution is under development (see roadmap). Nothing on this page creates a transaction or grants a
-              permission.
+              Following creates no transaction and grants no permission. Each copied trade appears on your dashboard for
+              you to review and sign.
             </p>
           </div>
         )}

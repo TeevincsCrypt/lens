@@ -14,7 +14,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 const TOC = [
   ['what-counts', 'What counts as a trade'], ['pnl', 'PnL and returns'], ['verification', 'Verification labels'],
-  ['risk-level', 'Risk level & consistency'], ['sizing', 'How copy sizing works'], ['security', 'Security model'], ['risk', 'Risk disclosure'],
+  ['risk-level', 'Risk level & consistency'], ['sizing', 'How copy sizing works'], ['profit-share', 'Profit share'], ['security', 'Security model'], ['risk', 'Risk disclosure'],
 ] as const;
 
 export default function MethodologyPage() {
@@ -69,10 +69,18 @@ export default function MethodologyPage() {
           <p>Signals older than your max signal age are skipped rather than chased at a worse price.</p>
         </Section>
 
+        <Section id="profit-share" title="Profit share">
+          <p>When a copied <strong>sell</strong> realizes profit, <strong>0.7% of that profit goes to the strategy creator and 0.3% to LENS</strong>. Nothing else is charged by LENS: no fee on buys, on deposits, on allocation or on losing trades. Solana network fees and DEX route fees still apply and are shown before you sign.</p>
+          <p><strong>High-water mark.</strong> Each follow tracks its cumulative realized copy PnL. A fee is due only on the part of that running total that rises above its previous charged peak, so the same profit is never charged twice, and after a loss nothing is charged until the loss is recovered.</p>
+          <p>Profit for this purpose uses the <strong>average cost</strong> of the tokens your copies bought, and the trade&apos;s <strong>guaranteed minimum output</strong> (after your slippage limit), so the fee is computed on a conservative profit figure. Only sells into SOL, USDC or USDT carry a fee; the fee is paid in that asset.</p>
+          <p>The two payments are <strong>transfers inside the same transaction you sign</strong>, to the creator&apos;s strategy wallet and to the LENS treasury. Your wallet shows them before you approve, and the dashboard shows the exact amounts and the profit they are based on. LENS refuses a signed transaction that drops or changes them.</p>
+          <p>The calculation runs on LENS servers and is not enforced by an on-chain program. It has not been externally audited. Fee terms are recorded on your follow when you start following and cannot be raised on that follow.</p>
+        </Section>
+
         <Section id="security" title="Security model">
           <p>LENS never requests, receives or stores seed phrases or private keys. Signing in signs a message, not a transaction.</p>
-          <p><strong>Assisted mode</strong> (first): you sign every copied trade. <strong>Automated mode</strong> (after an external audit): a program-owned Copy Account per follower per strategy. The executor can only swap inside your on-chain limits through allow-listed programs, and funds can only return to your Copy Account. Withdraw, pause, revoke and close are yours alone and remain available even if the protocol is paused.</p>
-          <p>Detection, sizing, quoting and simulation run off-chain — a Solana program cannot watch wallets. The on-chain program enforces permissions and limits.</p>
+          <p><strong>Assisted mode</strong> (live): you sign every copied trade; LENS holds no permission over your wallet. <strong>Automated mode</strong> (after an external audit): a program-owned Copy Account per follower per strategy. The executor can only swap inside your on-chain limits through allow-listed programs, and funds can only return to your Copy Account. Withdraw, pause, revoke and close are yours alone and remain available even if the protocol is paused.</p>
+          <p>Detection, sizing, quoting, simulation and the profit-share calculation run off-chain — a Solana program cannot watch wallets. In automated mode, the on-chain program will enforce permissions and limits.</p>
         </Section>
 
         <Section id="risk" title="Risk disclosure">

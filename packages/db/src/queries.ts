@@ -70,6 +70,8 @@ export interface StrategyRow {
   risk_level: string | null;
   consistency_score: string | null;
   token_exposure: Array<{ mint: string; share: number; valueUsd: number }> | null;
+  sell_events: number | null;
+  untracked_sells: number | null;
 }
 
 const strategySelect = (sql: Sql) => sql`
@@ -78,7 +80,7 @@ const strategySelect = (sql: Sql) => sql`
          (select count(*)::int from follows f where f.strategy_id = s.id and f.status in ('active','paused')) as follower_count,
          m.as_of, m.total_return_pct, m.realized_pnl_usd, m.unrealized_pnl_usd, m.win_rate, m.max_drawdown_pct,
          m.trade_count, m.avg_hold_seconds, m.trades_per_week, m.first_trade_at, m.unpriced_trades,
-         m.unclassified_txs, m.risk_level, m.consistency_score, m.token_exposure
+         m.unclassified_txs, m.risk_level, m.consistency_score, m.token_exposure, m.sell_events, m.untracked_sells
   from strategies s
   join users u on u.id = s.creator_id
   left join strategy_metrics m on m.strategy_id = s.id`;
@@ -111,11 +113,12 @@ export async function getStrategyPositions(sql: Sql, strategyId: string) {
       cost_basis_usd: string;
       realized_pnl_usd: string;
       opened_at: Date | null;
+      value_usd: string | null;
       symbol: string | null;
       decimals: number | null;
     }[]
   >`
-    select p.mint, p.quantity, p.cost_basis_usd, p.realized_pnl_usd, p.opened_at, t.symbol, t.decimals
+    select p.mint, p.quantity, p.cost_basis_usd, p.realized_pnl_usd, p.opened_at, p.value_usd, t.symbol, t.decimals
     from strategy_positions p left join tokens t on t.mint = p.mint
     where p.strategy_id = ${strategyId} and p.quantity > 0
     order by p.cost_basis_usd desc`;

@@ -113,21 +113,14 @@ type-checks independently to keep tooling simple.
 
 ---
 
-## 4. Data modes: demo vs live
+## 4. Data: real or empty
 
-LENS never shows fabricated performance as real.
-
-* `LENS_DATA_MODE=demo` (default when no `DATABASE_URL`): the web app reads a
-  **synthetic** dataset. The synthetic traders' swap histories are generated
-  deterministically and then pushed through the *real* `@lens/core` analytics
-  pipeline, so the UI exercises production code paths. Every page shows a
-  persistent "Demo data" banner and every demo strategy carries a `DEMO`
-  badge. Demo wallets are not real addresses.
-* `LENS_DATA_MODE=live`: reads Postgres. Only opted-in creators appear. Metrics
-  carry verification and data-completeness labels (see `METRICS.md`).
-
-The repository interface (`apps/web/src/server/data`) is identical in both
-modes, so moving a page from demo to live is a config change, not a rewrite.
+LENS never shows fabricated performance. There is no demo or synthetic mode:
+the repository (`apps/web/src/server/data`) reads Postgres, populated only by
+the indexer from on-chain data. Without `DATABASE_URL`, every list is empty and
+pages say the deployment isn't configured. Metrics carry verification and
+data-completeness labels (see `METRICS.md`). The only illustrative content is
+the landing page's copy-flow walkthrough, which is labelled as such.
 
 ---
 

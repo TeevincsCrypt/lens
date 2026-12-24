@@ -1,0 +1,250 @@
+import 'server-only';
+import {
+  AddressLookupTableAccount,
+  PublicKey,
+  TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+} from '@solana/web3.js';
+import { QUOTE_MINTS, STABLE_MINTS, applySell, computeProfitShare, usdToRaw } from '@lens/core';
+import type { Sql } from '@lens/db';
+import { treasuryWallet } from '@/lib/config';
+import { getPrices, getQuote, getSwapInstructions, type JupInstruction } from '../solana/jupiter';
+import { accountExists, getAccountData, getLatestBlockhash, rpc } from '../solana/rpc';
+import { associatedTokenAddress, feeTransferIxs } from '../solana/ix';
+import { assetBalance } from './wallet';
+
+export class CopyError extends Error {
+  constructor(readonly code: string, message: string, readonly status = 409) {
+    super(message);
+  }
+}
+
+const SOL_RESERVE_LAMPORTS = 15_000_000n;
+export const COMPUTE_BUDGET = new PublicKey('ComputeBudget111111111111111111111111111111');
+const ui = (raw: bigint, d: number) => Number(raw) / 10 ** d;
+
+export interface FeePlan {
+  charged: boolean;
+  mint: string | null;
+  decimals: number | null;
+  profitBaseUsd: number;
+  creatorFeeUsd: number;
+  platformFeeUsd: number;
+  creatorRaw: string;
+  platformRaw: string;
+  creatorWallet: string;
+  platformWallet: string;
+  creatorBps: number;
+  platformBps: number;
+}
+
+export interface ExecutionPlan {
+  side: 'buy' | 'sell';
+  inputMint: string;
+  outputMint: string;
+  inAmount: string;
+  quotedOut: string;
+  minOut: string;
+  inDecimals: number;
+  outDecimals: number;
+  priceImpactBps: number;
+  route: string[];
+  estimate: { minProceedsUsd: number | null; costReleasedUsd: number | null; tradePnlUsd: number | null };
+  realizedBeforeUsd: number;
+  hwmBeforeUsd: number;
+  hwmAfterUsd: number;
+  fee: FeePlan;
+  messageB64: string;
+  lastValidBlockHeight: number;
+  builtAt: number;
+}
+
+const toIx = (j: JupInstruction) =>
+  new TransactionInstruction({
+    programId: new PublicKey(j.programId),
+    keys: j.accounts.map((a) => ({ pubkey: new PublicKey(a.pubkey), isSigner: a.isSigner, isWritable: a.isWritable })),
+    data: Buffer.from(j.data, 'base64'),
+  });
+
+export async function lookupTables(addresses: string[]): Promise<AddressLookupTableAccount[]> {
+  const out: AddressLookupTableAccount[] = [];
+  for (const a of addresses) {
+    const data = await getAccountData(a);
+    if (data) out.push(new AddressLookupTableAccount({ key: new PublicKey(a), state: AddressLookupTableAccount.deserialize(data) }));
+  }
+  return out;
+}
+
+/**
+ * Prepare the unsigned transaction for one awaiting copy. The follower signs it in their
+ * wallet; nothing here can move funds on its own.
+ */
+export async function buildCopyTransaction(sql: Sql, executionId: string, followerWallet: string) {
+  const [ex] = await sql<
+    {
+      id: string; follow_id: string; status: string; side: 'buy' | 'sell'; input_mint: string; output_mint: string;
+      planned_usd: string | null; planned_in_amount: string | null; expires_at: Date | null;
+      follower_wallet: string; follow_status: string; realized_pnl_usd: string; high_water_mark_usd: string;
+      creator_fee_bps: number; platform_fee_bps: number; creator_payout_wallet: string | null; strategy_wallet: string;
+      max_slippage_bps: number;
+    }[]
+  >`
+    select e.id, e.follow_id, e.status, e.side, e.input_mint, e.output_mint, e.planned_usd, e.planned_in_amount, e.expires_at,
+           u.wallet_address as follower_wallet, f.status as follow_status, f.realized_pnl_usd, f.high_water_mark_usd,
+           f.creator_fee_bps, f.platform_fee_bps, f.creator_payout_wallet, s.wallet_address as strategy_wallet, r.max_slippage_bps
+    from copy_executions e join follows f on f.id = e.follow_id join users u on u.id = f.follower_id
+    join strategies s on s.id = f.strategy_id join risk_settings r on r.follow_id = f.id
+    where e.id = ${executionId}`;
+  if (!ex || ex.follower_wallet !== followerWallet) throw new CopyError('not_found', 'Copy not found.', 404);
+  if (ex.status !== 'awaiting_signature') throw new CopyError('not_awaiting', `This copy is ${ex.status}.`);
+  if (ex.expires_at && ex.expires_at.getTime() < Date.now()) {
+    await sql`update copy_executions set status = 'expired', updated_at = now() where id = ${ex.id} and status = 'awaiting_signature'`;
+    throw new CopyError('expired', 'This copy expired before it was signed.');
+  }
+  const platformWallet = treasuryWallet();
+  if (!platformWallet) throw new CopyError('fees_not_configured', 'LENS treasury wallet is not configured.', 503);
+  const [busy] = await sql`select 1 from copy_executions where follow_id = ${ex.follow_id} and status = 'submitted' and id <> ${ex.id} limit 1`;
+  if (busy) throw new CopyError('busy', 'Another copy for this strategy is still confirming. Try again in a few seconds.');
+
+  const decimalsOf = async (m: string) => (await sql<{ decimals: number }[]>`select decimals from tokens where mint = ${m}`)[0]?.decimals ?? (m === 'SOL' ? 9 : 0);
+  const inDec = await decimalsOf(ex.input_mint);
+  const outDec = await decimalsOf(ex.output_mint);
+  const prices = await getPrices([ex.input_mint, ex.output_mint].filter((m) => !STABLE_MINTS.has(m))).catch(() => new Map<string, number>());
+  const priceOf = (m: string) => (STABLE_MINTS.has(m) ? 1 : prices.get(m) ?? null);
+
+  // Amount in: buys spend planned USD of the quote asset; sells dispose of the planned token quantity.
+  let balance = await assetBalance(followerWallet, ex.input_mint);
+  if (ex.input_mint === 'SOL') balance = balance > SOL_RESERVE_LAMPORTS ? balance - SOL_RESERVE_LAMPORTS : 0n;
+  let amount: bigint;
+  if (ex.side === 'buy') {
+    const p = priceOf(ex.input_mint);
+    if (p === null || ex.planned_usd === null) throw new CopyError('no_price', 'Could not price the trade right now. Try again shortly.');
+    amount = usdToRaw(Number(ex.planned_usd), p, inDec);
+  } else {
+    amount = BigInt(ex.planned_in_amount ?? '0');
+  }
+  if (amount > balance) amount = balance;
+  if (amount <= 0n) throw new CopyError('insufficient_balance', 'Your wallet does not hold enough to place this copy.');
+
+  const quote = await getQuote({ inputMint: ex.input_mint, outputMint: ex.output_mint, amount, slippageBps: ex.max_slippage_bps });
+  const impactBps = Math.round(Number(quote.priceImpactPct) * 10_000);
+  if (impactBps > ex.max_slippage_bps) {
+    await sql`update copy_executions set status = 'skipped', skip_reason = 'price_impact', updated_at = now() where id = ${ex.id}`;
+    throw new CopyError('price_impact', `Price impact ${impactBps} bps exceeds your ${ex.max_slippage_bps} bps limit; copy skipped.`);
+  }
+  const minOut = BigInt(quote.otherAmountThreshold);
+
+  // Profit share: only on sells into SOL/USDC/USDT, on profit above the follow's high-water mark.
+  const realizedBefore = Number(ex.realized_pnl_usd);
+  const hwmBefore = Number(ex.high_water_mark_usd);
+  const creatorWallet = ex.creator_payout_wallet ?? ex.strategy_wallet;
+  let estimate: ExecutionPlan['estimate'] = { minProceedsUsd: null, costReleasedUsd: null, tradePnlUsd: null };
+  let fee: FeePlan = {
+    charged: false, mint: null, decimals: null, profitBaseUsd: 0, creatorFeeUsd: 0, platformFeeUsd: 0, creatorRaw: '0', platformRaw: '0',
+    creatorWallet, platformWallet, creatorBps: ex.creator_fee_bps, platformBps: ex.platform_fee_bps,
+  };
+  let hwmAfter = hwmBefore;
+  if (ex.side === 'sell' && QUOTE_MINTS.has(ex.output_mint)) {
+    const outPrice = priceOf(ex.output_mint);
+    const [pos] = await sql<{ quantity: string; cost_basis_usd: string; realized_pnl_usd: string }[]>`
+      select quantity, cost_basis_usd, realized_pnl_usd from follower_positions where follow_id = ${ex.follow_id} and mint = ${ex.input_mint}`;
+    if (outPrice !== null && pos) {
+      const proceeds = ui(minOut, outDec) * outPrice;
+      const s = applySell({ quantity: BigInt(pos.quantity), costBasisUsd: Number(pos.cost_basis_usd), realizedPnlUsd: Number(pos.realized_pnl_usd) }, amount, proceeds);
+      estimate = { minProceedsUsd: proceeds, costReleasedUsd: s.costReleasedUsd, tradePnlUsd: s.pnlUsd };
+      const share = computeProfitShare({
+        realizedPnlBeforeUsd: realizedBefore,
+        tradePnlUsd: s.pnlUsd,
+        highWaterMarkUsd: hwmBefore,
+        creatorBps: ex.creator_fee_bps,
+        platformBps: ex.platform_fee_bps,
+      });
+      if (share.charged) {
+        const creatorRaw = usdToRaw(share.creatorFeeUsd, outPrice, outDec);
+        const platformRaw = usdToRaw(share.platformFeeUsd, outPrice, outDec);
+        if (creatorRaw + platformRaw > 0n && creatorRaw + platformRaw < minOut) {
+          fee = { ...fee, charged: true, mint: ex.output_mint, decimals: outDec, profitBaseUsd: share.profitBaseUsd,
+            creatorFeeUsd: share.creatorFeeUsd, platformFeeUsd: share.platformFeeUsd, creatorRaw: creatorRaw.toString(), platformRaw: platformRaw.toString() };
+          hwmAfter = share.highWaterMarkAfterUsd;
+        }
+      }
+    }
+  }
+
+  // Compose: Jupiter route + profit-share transfers, in one transaction the follower signs.
+  const follower = new PublicKey(followerWallet);
+  const jix = await getSwapInstructions(quote, followerWallet);
+  const ixs: TransactionInstruction[] = [
+    ...jix.computeBudgetInstructions.map(toIx),
+    ...(jix.otherInstructions ?? []).map(toIx),
+    ...jix.setupInstructions.map(toIx),
+    toIx(jix.swapInstruction),
+    ...(jix.cleanupInstruction ? [toIx(jix.cleanupInstruction)] : []),
+  ];
+  if (fee.charged && fee.mint) {
+    for (const [wallet, raw] of [[fee.creatorWallet, BigInt(fee.creatorRaw)], [fee.platformWallet, BigInt(fee.platformRaw)]] as const) {
+      const recipient = new PublicKey(wallet);
+      const missing = fee.mint === 'SOL' ? false : !(await accountExists(associatedTokenAddress(recipient, new PublicKey(fee.mint)).toBase58()));
+      ixs.push(...feeTransferIxs({ follower, recipient, mint: fee.mint, amount: raw, decimals: fee.decimals!, recipientAtaMissing: missing }));
+    }
+  }
+  if (fee.charged) {
+    // Jupiter sizes the compute limit for the swap alone; leave headroom for the fee transfers
+    // (and recipient token-account creation) so the transaction can't run out of compute.
+    for (const ix of ixs) {
+      if (ix.programId.equals(COMPUTE_BUDGET) && ix.data[0] === 2 && ix.data.length >= 5) {
+        const units = Math.min(1_400_000, ix.data.readUInt32LE(1) + 80_000);
+        const data = Buffer.from(ix.data);
+        data.writeUInt32LE(units, 1);
+        ix.data = data;
+      }
+    }
+  }
+  const alts = await lookupTables(jix.addressLookupTableAddresses);
+  const bh = await getLatestBlockhash();
+  const message = new TransactionMessage({ payerKey: follower, recentBlockhash: bh.blockhash, instructions: ixs }).compileToV0Message(alts);
+  const tx = new VersionedTransaction(message);
+  let serialized: Uint8Array;
+  try {
+    serialized = tx.serialize();
+  } catch {
+    throw new CopyError('tx_too_large', 'The route was too large for one transaction. Try again for a simpler route.');
+  }
+  const b64 = Buffer.from(serialized).toString('base64');
+
+  // Simulate before handing it to the wallet.
+  const sim = await rpc<{ value: { err: unknown; logs: string[] | null } }>('simulateTransaction', [
+    b64,
+    { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: false, commitment: 'confirmed' },
+  ]);
+  if (sim.value.err) throw new CopyError('simulation_failed', `Simulation failed: ${JSON.stringify(sim.value.err)}`);
+
+  const plan: ExecutionPlan = {
+    side: ex.side,
+    inputMint: ex.input_mint,
+    outputMint: ex.output_mint,
+    inAmount: amount.toString(),
+    quotedOut: quote.outAmount,
+    minOut: minOut.toString(),
+    inDecimals: inDec,
+    outDecimals: outDec,
+    priceImpactBps: impactBps,
+    route: quote.routePlan.map((r) => r.swapInfo.label ?? '').filter(Boolean),
+    estimate,
+    realizedBeforeUsd: realizedBefore,
+    hwmBeforeUsd: hwmBefore,
+    hwmAfterUsd: hwmAfter,
+    fee,
+    messageB64: Buffer.from(message.serialize()).toString('base64'),
+    lastValidBlockHeight: bh.lastValidBlockHeight,
+    builtAt: Date.now(),
+  };
+  // Only one prepared plan per follow at a time, so two unsent sells can't both charge the same profit.
+  await sql.begin(async (t) => {
+    await t`update copy_executions set plan = null where follow_id = ${ex.follow_id} and id <> ${ex.id} and status = 'awaiting_signature'`;
+    await t`update copy_executions set plan = ${t.json(plan as never)}, quoted_out_amount = ${quote.outAmount}, min_out_amount = ${minOut.toString()},
+            protocol_fee_amount = ${(BigInt(fee.creatorRaw) + BigInt(fee.platformRaw)).toString()}, updated_at = now() where id = ${ex.id}`;
+  });
+  return { transaction: b64, plan };
+}

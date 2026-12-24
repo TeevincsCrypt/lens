@@ -1,4 +1,4 @@
-/** View models shared by demo and live repositories. Plain JSON — safe to pass to client components. */
+/** View models built from indexed on-chain data. Plain JSON — safe to pass to client components. */
 
 export type Verification = 'verified' | 'partial' | 'indexing';
 export type RiskLevel = 'low' | 'medium' | 'high';
@@ -40,7 +40,6 @@ export interface StrategySummary {
   walletAddress: string;
   creatorName: string;
   verification: Verification;
-  isDemo: boolean;
   createdAt: number;
   followerCount: number;
   newFollowers7d: number;
@@ -78,7 +77,7 @@ export interface StrategyDetail extends StrategySummary {
   untrackedSells: number;
 }
 
-export type ExecutionStatus = 'confirmed' | 'skipped' | 'failed';
+export type ExecutionStatus = 'confirmed' | 'skipped' | 'failed' | 'expired' | 'submitted';
 
 export interface ActivityView {
   id: string;
@@ -97,7 +96,7 @@ export interface ActivityView {
 
 export interface FollowView {
   id: string;
-  strategy: Pick<StrategySummary, 'slug' | 'name' | 'creatorName' | 'verification' | 'isDemo'>;
+  strategy: Pick<StrategySummary, 'slug' | 'name' | 'creatorName' | 'verification'>;
   status: 'pending_authorization' | 'active' | 'paused' | 'stopped';
   mode: 'assisted' | 'automated';
   allocationUsd: number;
@@ -106,11 +105,33 @@ export interface FollowView {
   unrealizedPnlUsd: number;
   copiedTrades: number;
   skippedTrades: number;
+  feesPaidUsd: number;
+  highWaterMarkUsd: number;
+  creatorFeeBps: number;
+  platformFeeBps: number;
   since: number;
 }
 
+/** A copy waiting for the follower's signature (assisted mode). */
+export interface PendingCopyView {
+  id: string;
+  strategySlug: string;
+  strategyName: string;
+  side: 'buy' | 'sell' | 'swap';
+  input: TokenRef;
+  output: TokenRef;
+  plannedUsd: number | null;
+  expiresAt: number;
+  detectedAt: number;
+}
+
+/** Profit share a creator has received from followers of their strategies. */
+export interface CreatorEarningsView {
+  totalUsd: number;
+  strategies: Array<{ slug: string; name: string; followers: number; earnedUsd: number; payments: number }>;
+}
+
 export interface DashboardView {
-  isDemo: boolean;
   totals: {
     allocatedUsd: number;
     valueUsd: number;
@@ -121,13 +142,16 @@ export interface DashboardView {
   follows: FollowView[];
   positions: Array<PositionView & { strategySlug: string }>;
   activity: ActivityView[];
-  equity: Array<{ ts: number; index: number }>;
+  pending: PendingCopyView[];
+  earnings: CreatorEarningsView | null;
+  feesPaidUsd: number;
 }
 
 export interface Repository {
-  mode: 'demo' | 'live';
+  /** False when no database is configured: every list is empty and nothing can be saved. */
+  configured: boolean;
   listStrategies(): Promise<StrategySummary[]>;
   getStrategy(slug: string): Promise<StrategyDetail | null>;
-  /** wallet = connected follower wallet (live) — demo ignores it and returns a simulated follower. */
+  /** wallet = wallet proven by the signed-in session. */
   getDashboard(wallet: string | null): Promise<DashboardView | null>;
 }

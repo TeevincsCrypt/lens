@@ -1,8 +1,41 @@
 /** Server-side configuration. Never import from client components. */
-export type DataMode = 'demo' | 'live';
+import { PublicKey } from '@solana/web3.js';
 
-export function dataMode(): DataMode {
-  const explicit = process.env.LENS_DATA_MODE;
-  if (explicit === 'live' || explicit === 'demo') return explicit;
-  return process.env.DATABASE_URL ? 'live' : 'demo';
+export function hasDatabase(): boolean {
+  return Boolean(process.env.DATABASE_URL);
 }
+
+/** Private RPC used by the indexer and transaction builder (server only). */
+export function rpcUrl(): string {
+  return process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+}
+
+export function jupiterBase(): string {
+  return (process.env.JUPITER_API_URL || 'https://lite-api.jup.ag').replace(/\/+$/, '');
+}
+
+/** Wallet that receives the LENS share (0.3%) of follower profit. Null when unset or invalid. */
+export function treasuryWallet(): string | null {
+  const w = process.env.LENS_TREASURY_WALLET?.trim();
+  if (!w) return null;
+  try {
+    return new PublicKey(w).toBase58();
+  } catch {
+    return null;
+  }
+}
+
+/** Public base URL of this deployment (used for the Helius webhook target). */
+export function appUrl(): string | null {
+  const explicit = process.env.APP_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, '');
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return prod ? `https://${prod}` : null;
+}
+
+/** How long a follower has to sign a prepared copy before it expires. */
+export const COPY_SIGNING_WINDOW_SECONDS = 300;
+import { BACKFILL_LIMITS } from './limits';
+/** Backfill caps per creator wallet. */
+export const BACKFILL_MAX_TXS = BACKFILL_LIMITS.maxTxs;
+export const BACKFILL_MAX_DAYS = BACKFILL_LIMITS.maxDays;

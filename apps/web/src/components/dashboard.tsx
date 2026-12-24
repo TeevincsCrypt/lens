@@ -1,30 +1,50 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { DashboardView } from '@/server/data/types';
+import type { DashboardView, ExecutionStatus } from '@/server/data/types';
 import { pct, qty, reasonLabel, relativeTime, signClass, usd } from '@/lib/format';
-import { EquityChart } from './charts/equity-chart';
+import { PendingCopies } from './pending-copies';
 import { SideTag, TxLink } from './trades-table';
-import { Card, DemoTag, SectionTitle, Stat, cx } from './ui';
+import { Card, SectionTitle, Stat, cx } from './ui';
 
-const TABS = ['Overview', 'My strategies', 'Positions', 'Activity', 'Settings'] as const;
-type Tab = (typeof TABS)[number];
+const BASE_TABS = ['Overview', 'My strategies', 'Positions', 'Activity', 'Earnings', 'Settings'] as const;
+type Tab = (typeof BASE_TABS)[number];
 
 
-function StatusTag({ status }: { status: 'confirmed' | 'skipped' | 'failed' }) {
-  const c = { confirmed: 'text-up', skipped: 'text-muted', failed: 'text-down' }[status];
+function StatusTag({ status }: { status: ExecutionStatus }) {
+  const c = { confirmed: 'text-up', skipped: 'text-muted', failed: 'text-down', expired: 'text-faint', submitted: 'text-warn' }[status];
   return <span className={cx('text-xs font-medium capitalize', c)}>{status}</span>;
 }
 
 export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
   const [tab, setTab] = useState<Tab>('Overview');
   const [filter, setFilter] = useState<'all' | 'confirmed' | 'skipped' | 'failed'>('all');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [controlError, setControlError] = useState<string | null>(null);
+  const router = useRouter();
   const t = data.totals;
   const pnl = t.realizedPnlUsd + t.unrealizedPnlUsd;
-  const activity = filter === 'all' ? data.activity : data.activity.filter((a) => a.status === filter);
-  const fees = data.activity.reduce((s, a) => s + (a.feeUsd ?? 0), 0);
-  const controlsDisabled = 'Controls activate with copy execution (private beta)';
+  const activity = filter === 'all' ? data.activity : data.activity.filter((a) => (filter === 'skipped' ? a.status === 'skipped' || a.status === 'expired' : a.status === filter));
+  const TABS = BASE_TABS.filter((x) => x !== 'Earnings' || data.earnings);
+
+  async function control(ids: string[], action: 'pause' | 'resume' | 'stop') {
+    if (action === 'stop' && !window.confirm('Stop following? Your open positions are kept; nothing is sold.')) return;
+    setBusy(ids.join(',') + action);
+    setControlError(null);
+    try {
+      for (const id of ids) {
+        const res = await fetch(`/api/follows/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) });
+        if (!res.ok && res.status !== 409) throw new Error('Could not update the follow.');
+      }
+      router.refresh();
+    } catch (e) {
+      setControlError(e instanceof Error ? e.message : 'Could not update the follow.');
+    } finally {
+      setBusy(null);
+    }
+  }
 
   return (
     <div>
@@ -46,10 +66,14 @@ export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
         <div className="mt-6 space-y-6">
           <Card className="grid grid-cols-2 gap-6 p-5 md:grid-cols-5">
             <Stat label="Allocated capital" value={usd(t.allocatedUsd)} />
-            <Stat label="Portfolio value" value={usd(t.valueUsd)} sub={t.allocatedUsd > 0 ? pct(t.valueUsd / t.allocatedUsd - 1, 1, true) + ' vs allocated' : undefined} />
+            <Stat label="Open positions" value={usd(t.valueUsd)} sub="copied tokens, at current prices" />
             <Stat label="Realized PnL" value={usd(t.realizedPnlUsd, { signed: true })} valueClass={signClass(t.realizedPnlUsd)} />
             <Stat label="Unrealized PnL" value={usd(t.unrealizedPnlUsd, { signed: true })} valueClass={signClass(t.unrealizedPnlUsd)} />
-            <Stat label="Active strategies" value={t.activeStrategies} sub={`${data.follows.length} followed`} />
+            <Stat label="Active strategies" value={t.activeStrategies} sub={`${data.follows.length} followed · ${usd(data.feesPaidUsd)} profit share paid`} />
+          </Card>
+          <Card className="p-5">
+            <SectionTitle aside={data.pending.length ? `${data.pending.length} waiting` : undefined}>Waiting for your signature</SectionTitle>
+            <PendingCopies items={data.pending} />
           </Card>
           {data.follows.length === 0 ? (
             <Card className="p-10 text-center">
@@ -60,13 +84,28 @@ export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
           ) : (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <Card className="min-w-0 p-5 lg:col-span-2">
-                <EquityChart points={data.equity} label="Copy portfolio return" />
-                <p className="mt-3 text-xs text-faint">Total PnL {usd(pnl, { signed: true })}. Time-weighted across all followed strategies.</p>
+                <SectionTitle>Followed strategies</SectionTitle>
+                <ul className="divide-y divide-line/60">
+                  {data.follows.map((f) => (
+                    <li key={f.id} className="flex items-center gap-4 py-3 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/strategies/${f.strategy.slug}`} className="font-medium hover:underline">{f.strategy.name}</Link>
+                        <div className="text-xs text-faint">{f.copiedTrades} copied · {f.skippedTrades} skipped · high-water mark {usd(f.highWaterMarkUsd)}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className={cx('num', signClass(f.realizedPnlUsd + f.unrealizedPnlUsd))}>{usd(f.realizedPnlUsd + f.unrealizedPnlUsd, { signed: true })}</div>
+                        <div className="text-xs capitalize text-muted">{f.status.replace('_', ' ')}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-xs text-faint">Total PnL {usd(pnl, { signed: true })}: realized from confirmed copies, unrealized marked at current Jupiter prices.</p>
               </Card>
               <Card className="p-5">
                 <SectionTitle aside={<button className="hover:text-fg" onClick={() => setTab('Activity')}>View all</button>}>Recent activity</SectionTitle>
                 <ul className="space-y-3">
-                  {data.activity.slice(0, 7).map((a) => (
+                  {data.activity.length === 0 && <li className="text-sm text-muted">No copied trades yet.</li>}
+                {data.activity.slice(0, 7).map((a) => (
                     <li key={a.id} className="flex items-center gap-3 text-sm">
                       <SideTag side={a.side} />
                       <div className="min-w-0 flex-1">
@@ -117,8 +156,14 @@ export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
                   <td className="num px-4 py-3 text-right text-muted">{f.copiedTrades} / {f.skippedTrades}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-1.5">
-                      <button disabled title={controlsDisabled} className="rounded-md border border-line px-2 py-1 text-xs text-muted disabled:opacity-50">{f.status === 'paused' ? 'Resume' : 'Pause'}</button>
-                      <button disabled title={controlsDisabled} className="rounded-md border border-line px-2 py-1 text-xs text-down disabled:opacity-50">Stop</button>
+                      <button
+                        disabled={busy !== null || f.status === 'pending_authorization'}
+                        onClick={() => void control([f.id], f.status === 'paused' ? 'resume' : 'pause')}
+                        className="rounded-md border border-line px-2 py-1 text-xs text-muted hover:text-fg disabled:opacity-50"
+                      >
+                        {f.status === 'paused' ? 'Resume' : 'Pause'}
+                      </button>
+                      <button disabled={busy !== null} onClick={() => void control([f.id], 'stop')} className="rounded-md border border-line px-2 py-1 text-xs text-down disabled:opacity-50">Stop</button>
                     </div>
                   </td>
                 </tr>
@@ -171,13 +216,13 @@ export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
                 {f}
               </button>
             ))}
-            <span className="ml-auto text-xs text-faint">Network fees: {usd(fees)}</span>
+            <span className="ml-auto text-xs text-faint">Profit share paid: {usd(data.feesPaidUsd)}</span>
           </div>
           <Card className="overflow-x-auto p-0">
             <table className="w-full min-w-[820px] text-sm">
               <thead className="text-xs text-faint">
                 <tr className="border-b border-line">
-                  {['Side', 'Trade', 'Strategy', 'Value', 'Fee', 'Status', 'Time', 'Tx'].map((h, i) => (
+                  {['Side', 'Trade', 'Strategy', 'Value', 'Profit share', 'Status', 'Time', 'Tx'].map((h, i) => (
                     <th key={h} className={cx('px-4 py-3 font-normal', [3, 4, 6, 7].includes(i) ? 'text-right' : 'text-left')}>{h}</th>
                   ))}
                 </tr>
@@ -199,7 +244,7 @@ export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
                     <td className="num px-4 py-3 text-right text-muted">{a.feeUsd === null ? '—' : usd(a.feeUsd)}</td>
                     <td className="px-4 py-3"><StatusTag status={a.status} /></td>
                     <td className="px-4 py-3 text-right text-muted">{relativeTime(a.ts, now)}</td>
-                    <td className="px-4 py-3 text-right">{a.status === 'skipped' ? <span className="text-faint">—</span> : <TxLink signature={a.signature} />}</td>
+                    <td className="px-4 py-3 text-right">{a.signature ? <TxLink signature={a.signature} /> : <span className="text-faint">—</span>}</td>
                   </tr>
                 ))}
                 {activity.length === 0 && (
@@ -211,64 +256,87 @@ export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
         </div>
       )}
 
+      {tab === 'Earnings' && data.earnings && (
+        <div className="mt-6 space-y-6">
+          <Card className="grid grid-cols-2 gap-6 p-5 md:grid-cols-3">
+            <Stat label="Profit share received" value={usd(data.earnings.totalUsd)} sub="0.7% of followers' realized profit" />
+            <Stat label="Followers" value={data.earnings.strategies.reduce((n, s) => n + s.followers, 0)} />
+            <Stat label="Payments" value={data.earnings.strategies.reduce((n, s) => n + s.payments, 0)} sub="each one an on-chain transfer" />
+          </Card>
+          <Card className="overflow-x-auto p-0">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="text-xs text-faint">
+                <tr className="border-b border-line">
+                  {['Strategy', 'Followers', 'Payments', 'Received'].map((h, i) => (
+                    <th key={h} className={cx('px-4 py-3 font-normal', i === 0 ? 'text-left' : 'text-right')}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.earnings.strategies.map((s) => (
+                  <tr key={s.slug} className="border-b border-line/60 last:border-0">
+                    <td className="px-4 py-3"><Link href={`/strategies/${s.slug}`} className="font-medium hover:underline">{s.name}</Link></td>
+                    <td className="num px-4 py-3 text-right">{s.followers}</td>
+                    <td className="num px-4 py-3 text-right">{s.payments}</td>
+                    <td className="num px-4 py-3 text-right">{usd(s.earnedUsd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <p className="text-xs leading-relaxed text-faint">
+            Payments arrive directly in your strategy wallet, in SOL, USDC or USDT, inside the follower&apos;s own sell transaction.
+            They only happen when a follower realizes profit above their previous peak. Amounts are valued at the time of the trade.
+          </p>
+        </div>
+      )}
+
       {tab === 'Settings' && (
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <Card className="p-5">
             <SectionTitle>Wallet permissions</SectionTitle>
             <div className="rounded-lg border border-line bg-surface-2 p-4 text-sm">
               <div className="font-medium">No delegated permissions</div>
-              <p className="mt-1 text-muted">Assisted mode only: every copied trade requires your wallet signature. There is nothing to revoke.</p>
+              <p className="mt-1 text-muted">Assisted mode: every copied trade requires your wallet signature. There is nothing to revoke.</p>
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-faint">
-              In automated mode (after audit), each followed strategy has its own Copy Account. You can revoke the executor
-              or close the account — returning all funds to your wallet — directly on-chain at any time.
-            </p>
           </Card>
           <Card className="p-5">
             <SectionTitle>Pause &amp; stop</SectionTitle>
             <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between gap-4"><span className="text-muted">Pause all copying</span><button disabled title={controlsDisabled} className="rounded-md border border-line px-3 py-1.5 text-xs disabled:opacity-50">Pause all</button></div>
-              <div className="flex items-center justify-between gap-4"><span className="text-muted">Stop following everything</span><button disabled title={controlsDisabled} className="rounded-md border border-line px-3 py-1.5 text-xs text-down disabled:opacity-50">Stop all</button></div>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted">Pause all copying</span>
+                <button
+                  disabled={busy !== null || !data.follows.some((f) => f.status === 'active')}
+                  onClick={() => void control(data.follows.filter((f) => f.status === 'active').map((f) => f.id), 'pause')}
+                  className="rounded-md border border-line px-3 py-1.5 text-xs disabled:opacity-50"
+                >
+                  Pause all
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted">Stop following everything</span>
+                <button
+                  disabled={busy !== null || data.follows.length === 0}
+                  onClick={() => void control(data.follows.map((f) => f.id), 'stop')}
+                  className="rounded-md border border-line px-3 py-1.5 text-xs text-down disabled:opacity-50"
+                >
+                  Stop all
+                </button>
+              </div>
             </div>
             <p className="mt-4 text-xs text-faint">Stopping never sells your positions automatically; you choose whether to close them.</p>
           </Card>
-          <Card className="p-5">
-            <SectionTitle aside="defaults for new follows">Risk controls</SectionTitle>
-            <dl className="space-y-2 text-sm">
-              {[
-                ['Max per trade', 'Set per follow'],
-                ['Min per trade', '$5'],
-                ['Max exposure to one token', '25%'],
-                ['Max slippage', '100 bps'],
-                ['Min token liquidity', '$50,000'],
-                ['Auto-pause drawdown', '30%'],
-                ['Max signal age', '30 s'],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between"><dt className="text-muted">{k}</dt><dd className="num">{v}</dd></div>
-              ))}
-            </dl>
-            <p className="mt-4 text-xs text-faint">Risk controls reduce exposure to specific failure modes. They are not guarantees against loss.</p>
-          </Card>
-          <Card className="p-5">
-            <SectionTitle>Notifications</SectionTitle>
-            <div className="space-y-3 text-sm">
-              {['Copied trade confirmed', 'Execution failed or skipped', 'Strategy auto-paused', 'Signature requested (assisted mode)'].map((n) => (
-                <label key={n} className="flex items-center justify-between text-muted">
-                  {n}
-                  <input type="checkbox" defaultChecked disabled />
-                </label>
-              ))}
-            </div>
-            <p className="mt-4 text-xs text-faint">Delivery channels (email, Telegram, push) arrive with the private beta.</p>
+          <Card className="p-5 lg:col-span-2">
+            <SectionTitle>Profit share</SectionTitle>
+            <p className="text-sm leading-relaxed text-muted">
+              On copied sells that realize profit above your high-water mark for a strategy, 0.7% of that profit goes to the
+              creator and 0.3% to LENS, paid inside the transaction you sign. Losses and profit already charged are never
+              charged. Risk controls reduce exposure to specific failure modes; they are not guarantees against loss.
+            </p>
           </Card>
         </div>
       )}
-      {data.isDemo && (
-        <p className="mt-8 flex items-center gap-2 text-xs text-faint">
-          <DemoTag /> Simulated follower: creator trades replayed through the real LENS sizing engine with a 0.4% fill
-          penalty and simulated failures. No real transactions.
-        </p>
-      )}
+      {controlError && <p className="mt-4 text-sm text-down">{controlError}</p>}
     </div>
   );
 }

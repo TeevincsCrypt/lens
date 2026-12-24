@@ -2,52 +2,46 @@
 
 Legend: ✅ done and tested · 🟡 partial / prototype · ⬜ not started
 
-## M1 — Foundation (Weeks 1–2) — **current**
+## M1 — Foundation — ✅
+
+Docs, monorepo, schema and migrations, `@lens/core` domain engine, wallet
+connection, Sign-In With Solana, landing, marketplace, strategy profile,
+creator onboarding. Demo data has been **removed**: every view reads real
+indexed data or shows an empty state.
+
+## M2 — Data & verification — ✅ (pending mainnet validation)
 
 | Item | Status | Notes |
 |---|---|---|
-| Architecture, schema, indexing, execution, security docs | ✅ | `docs/` |
-| Monorepo (pnpm): `apps/web`, `packages/core`, `packages/db` | ✅ | |
-| PostgreSQL schema + migration runner | ✅ | Integration-tested on Postgres 16 (idempotency, uniqueness, checks) |
-| Domain engine `@lens/core` | ✅ | Classifier, FIFO PnL, TWR, drawdown, sizing, risk rules, scoring, verification — 48 unit tests |
-| Wallet connection (Wallet Standard) | ✅ | Auto-discovers installed wallets; custom modal |
-| Sign-In With Solana + sessions | ✅ | Unit + end-to-end tests (live mode with Postgres: replay rejected, cross-origin rejected) |
-| Landing page | ✅ | |
-| Strategy marketplace | ✅ | Search, filters, tabs: consistent / trending / new / top return |
-| Strategy profile | ✅ | KPIs, equity chart (hover, keyboard, table view), trades, exposure, positions, data quality |
-| Creator onboarding | ✅ | Connect → sign → create (live mode persists; demo mode refuses honestly) |
-| Follow flow | 🟡 | Allocation, limits, permissions, review with live sizing preview from the real engine. **Confirm disabled** until execution exists. |
-| Dashboard foundation | 🟡 | All five sections. Demo mode: simulated follower via real sizing engine. Live mode: shows follows; positions/activity empty until M3. Pause/stop buttons disabled. |
-| Demo data | ✅ | Synthetic, deterministic, labelled on every page and card |
+| Backfill via `getSignaturesForAddress` + `getTransaction` | ✅ | Time-boxed, resumable chunks; lease lock; caps 3,000 txs / 365 days (`server/indexer/run.ts`) |
+| Live ingestion | ✅ | Helius raw webhook (payload only a hint, re-fetched from RPC), dashboard-driven sync, daily cron |
+| Classifier → `indexed_transactions` / `swaps` | ✅ | Idempotent per (signature, wallet) |
+| Pricing | ✅ | Stable leg exact; SOL leg via Pyth 1-minute candles; unpriced otherwise (counted, not estimated) |
+| Analytics → metrics, equity, positions, verification label | ✅ | `server/indexer/analytics.ts` |
+| Token metadata and support flags | ✅ | Jupiter Tokens API: liquidity ≥ $10k and no freeze authority |
+| Validation against real mainnet wallets | ⬜ | Code paths tested with a fake chain; run against mainnet before inviting users |
 
-Known limitations of M1:
-* Live-mode marketplace shows only strategies created through `/create`; their metrics stay hidden ("Indexing") until the M2 indexer runs.
-* Live position mark-to-market and token symbols depend on M2 (`tokens`, `price_points`).
-* CSP uses `'unsafe-inline'` for scripts (Next.js bootstrap + wallet extensions); move to nonce-based CSP.
-* No rate limiting on auth routes yet (add at the edge / Vercel firewall before public launch).
-* Swap program IDs in `core/src/programs.ts` must be re-verified against official sources before mainnet indexing.
+## M3 — Copy execution, assisted mode — ✅ (unaudited)
 
-## M2 — Data & verification (Weeks 3–4)
+| Item | Status | Notes |
+|---|---|---|
+| Follows + risk settings API, pause / resume / stop | ✅ | `POST /api/follows`, `PATCH /api/follows/[id]` |
+| Signal fan-out with sizing and risk rules | ✅ | Follower balances read on-chain; skips carry reasons |
+| Jupiter quote + swap instructions, simulate, unsigned v0 tx | ✅ | Price-impact cap = follower slippage limit |
+| Profit share 0.7% creator / 0.3% LENS above HWM | ✅ | See `BUSINESS.md` |
+| Signed-tx verification, broadcast, confirm, booking, fee ledger | ✅ | Integration test: `apps/web/test/pipeline.test.ts` |
+| Dashboard: pending copies (Review & sign), activity, positions, creator earnings | ✅ | |
+| Anchor program / automated mode | ⬜ | Only after an external audit |
 
-| Item | Status |
-|---|---|
-| `services/indexer`: backfill via `getSignaturesForAddress` + `getTransaction` | ⬜ |
-| Live ingestion (Helius webhook or Yellowstone gRPC) + reconcile loop | ⬜ |
-| Wire `classifyTransaction` → `indexed_transactions` / `swaps` | ⬜ (classifier ✅) |
-| Pricing (stable legs, SOL/USD history, token prices) | ⬜ |
-| Analytics recompute → `strategy_metrics`, equity points, positions | ⬜ (engine ✅) |
-| Verification label transitions (indexing → verified/partial) | ⬜ (rules ✅) |
-| Classifier validation against a corpus of real mainnet transactions | ⬜ — needs RPC access |
-
-## M3 — Copy execution (Weeks 5–6)
-
-| Item | Status |
-|---|---|
-| Follow persistence (`follows`, `risk_settings`) + API | ⬜ (schema ✅) |
-| `services/executor`: fan-out, claim (SKIP LOCKED), sizing, risk, Jupiter quote, simulate | ⬜ (sizing/risk ✅) |
-| Assisted mode: unsigned tx delivery + follower signing | ⬜ |
-| Anchor program (localnet/devnet) per `docs/PROGRAM.md` | ⬜ |
-| Execution history & follower positions | ⬜ (schema ✅) |
+Known limitations:
+* Copies need a signature within 5 minutes; without `HELIUS_API_KEY`, new swaps are only
+  detected while a follower has the dashboard open or at the daily cron.
+* Token→token creator swaps are not copied (only buys/sells against SOL, USDC, USDT).
+* Wallets that add their own non-compute-budget instructions before signing (e.g. transaction
+  guards) are refused as a plan mismatch.
+* The drawdown auto-pause uses realized copy losses as a share of allocation.
+* No rate limiting on API routes yet (add Vercel firewall rules before a public launch).
+* CSP uses `'unsafe-inline'` for scripts; move to nonce-based CSP.
 
 ## M4 — Private beta (Weeks 7–8)
 

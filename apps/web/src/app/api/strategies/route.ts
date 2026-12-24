@@ -1,12 +1,13 @@
 import { z } from 'zod';
-import { dataMode } from '@/lib/config';
 import { getRepository } from '@/server/data';
-import { currentSession, isSameOrigin, json } from '@/server/auth/request';
+import { isSameOrigin, json } from '@/server/auth/request';
+import { requireUser } from '@/server/api';
+import { watchWallet } from '@/server/solana/helius';
 
 export async function GET() {
   const repo = await getRepository();
   const strategies = await repo.listStrategies();
-  return json({ mode: repo.mode, strategies });
+  return json({ strategies });
 }
 
 const STYLES = ['scalper', 'swing', 'position', 'momentum', 'rotation', 'algorithmic', 'other'] as const;
@@ -19,22 +20,21 @@ const Body = z.object({
 
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return json({ error: 'forbidden' }, 403);
-  const session = await currentSession();
-  if (!session) return json({ error: 'sign_in_required' }, 401);
-  if (dataMode() !== 'live' || !session.userId) {
-    return json({ error: 'demo_mode', message: 'Creating strategies requires a database (live mode).' }, 409);
-  }
+  const ctx = await requireUser();
+  if (ctx instanceof Response) return ctx;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: 'invalid_request', issues: parsed.error.issues }, 400);
 
-  const { getSql, createStrategy, SlugTakenError, WalletAlreadyListedError } = await import('@lens/db');
+  const { createStrategy, SlugTakenError, WalletAlreadyListedError } = await import('@lens/db');
   try {
     // v1: a strategy mirrors the wallet that signed in — ownership is proven by that signature.
-    const created = await createStrategy(getSql(), {
-      creatorId: session.userId,
-      walletAddress: session.wallet,
+    const created = await createStrategy(ctx.sql, {
+      creatorId: ctx.userId,
+      walletAddress: ctx.wallet,
       ...parsed.data,
     });
+    // Real-time ingestion is best-effort; the scheduled sync covers it otherwise.
+    await watchWallet(ctx.wallet).catch((e) => console.error('helius watch failed', e));
     return json(created, 201);
   } catch (err) {
     if (err instanceof SlugTakenError) return json({ error: 'slug_taken' }, 409);

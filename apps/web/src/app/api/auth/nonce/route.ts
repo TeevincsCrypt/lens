@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dataMode } from '@/lib/config';
+import { hasDatabase } from '@/lib/config';
 import { CHALLENGE_TTL_SECONDS, signChallenge } from '@/server/auth/session';
 import { buildSiwsMessage, isValidSolanaAddress, randomNonce } from '@/server/auth/siws';
 import { isSameOrigin, json } from '@/server/auth/request';
@@ -8,6 +8,7 @@ const Body = z.object({ address: z.string().min(32).max(44) });
 
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return json({ error: 'forbidden' }, 403);
+  if (!hasDatabase()) return json({ error: 'not_configured', message: 'Sign-in opens once the database is configured.' }, 503);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success || !isValidSolanaAddress(parsed.data.address)) {
     return json({ error: 'invalid_address' }, 400);
@@ -25,10 +26,8 @@ export async function POST(req: Request) {
     uri: `${proto}://${host}`,
   };
 
-  if (dataMode() === 'live') {
-    const { getSql, createNonce } = await import('@lens/db');
-    await createNonce(getSql(), challenge.nonce, challenge.address, CHALLENGE_TTL_SECONDS);
-  }
+  const { getSql, createNonce } = await import('@lens/db');
+  await createNonce(getSql(), challenge.nonce, challenge.address, CHALLENGE_TTL_SECONDS);
 
   const message = buildSiwsMessage({ ...challenge, chainId: process.env.NEXT_PUBLIC_SOLANA_CLUSTER ?? 'mainnet' });
   return json({ message, challenge: await signChallenge(challenge) });

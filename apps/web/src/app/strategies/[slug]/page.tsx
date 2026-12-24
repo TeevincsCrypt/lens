@@ -5,9 +5,11 @@ import { EquityChart } from '@/components/charts/equity-chart';
 import { CopyButton } from '@/components/copy-button';
 import { styleLabel } from '@/components/strategy-card';
 import { TradesTable } from '@/components/trades-table';
-import { Avatar, Card, DemoTag, RiskBadge, SectionTitle, Stat, VerificationBadge, buttonPrimary, verificationHelp } from '@/components/ui';
+import { Avatar, Card, RiskBadge, SectionTitle, Stat, VerificationBadge, buttonPrimary, verificationHelp } from '@/components/ui';
 import { age, duration, pct, qty, shortAddress, signClass, usd } from '@/lib/format';
 import { getRepository } from '@/server/data';
+import { currentSession } from '@/server/auth/request';
+import { IndexingProgress } from '@/components/indexing-progress';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +25,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
   if (!s) notFound();
   const m = s.metrics;
   const now = m?.asOf ?? Date.now();
+  const isCreator = (await currentSession())?.wallet === s.walletAddress;
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-10 pt-10 sm:px-6">
@@ -34,18 +37,15 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display text-[clamp(30px,3.6vw,44px)] font-medium leading-[1.05]">{s.name}</h1>
-              {s.isDemo && <DemoTag />}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               <span>by {s.creatorName}</span>
               <span className="text-faint">·</span>
               <span className="num" title={s.walletAddress}>{shortAddress(s.walletAddress, 6)}</span>
               <CopyButton value={s.walletAddress} label="Copy wallet address" />
-              {!s.isDemo && (
-                <a href={`https://solscan.io/account/${s.walletAddress}`} target="_blank" rel="noopener noreferrer" className="text-faint hover:text-fg">
-                  Explorer ↗
-                </a>
-              )}
+              <a href={`https://solscan.io/account/${s.walletAddress}`} target="_blank" rel="noopener noreferrer" className="text-faint hover:text-fg">
+                Explorer ↗
+              </a>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <VerificationBadge v={s.verification} />
@@ -59,13 +59,22 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
             <div className="num font-display text-2xl font-medium">{s.followerCount.toLocaleString()}</div>
             <div className="text-xs text-muted">followers</div>
           </div>
-          <Link href={`/strategies/${s.slug}/follow`} className={buttonPrimary}>Follow strategy</Link>
+          {m && !isCreator ? (
+            <Link href={`/strategies/${s.slug}/follow`} className={buttonPrimary}>Follow strategy</Link>
+          ) : (
+            <span className="text-xs text-muted">{isCreator ? 'This is your strategy' : 'Following opens after indexing'}</span>
+          )}
         </div>
       </div>
 
       {s.description && <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted">{s.description}</p>}
 
       {!m ? (
+        isCreator ? (
+          <Card className="mt-8 p-6">
+            <IndexingProgress slug={s.slug} />
+          </Card>
+        ) : (
         <Card className="mt-8 p-8 text-center">
           <h2 className="font-medium">History is being indexed</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-muted">
@@ -73,6 +82,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
             Performance is hidden until the record is complete, so partial results are never shown as a track record.
           </p>
         </Card>
+        )
       ) : (
         <>
           <Card className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 lg:grid-cols-5">

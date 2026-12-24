@@ -4,31 +4,55 @@ The product must work — and be useful — without a token. **No LENS token is
 part of this build.** A token may be considered only after real usage,
 creators, copy volume and revenue exist, and only for concrete utility.
 
-## Revenue streams (in order of introduction)
+## Profit share (implemented, assisted mode)
 
-1. **Execution fee** — a small bps fee on copied trade input, charged by the
-   program in automated mode and disclosed before every follow. Assisted-mode
-   fee is shown in the transaction before signing.
-2. **Creator subscriptions** — creators may charge a flat monthly fee to
-   follow (LENS takes a share).
-3. **Premium analytics** — deeper strategy analytics and comparisons.
-4. **API / developer access** (LENS NETWORK).
+On every copied **sell** that realizes profit for a follower:
 
-## If performance fees are introduced
+| Recipient | Share of realized profit | Paid to |
+|---|---|---|
+| Strategy creator | **0.7%** (70 bps) | the strategy's wallet (`follows.creator_payout_wallet`) |
+| LENS | **0.3%** (30 bps) | `LENS_TREASURY_WALLET` (`follows.platform_payout_wallet`) |
 
-Rules that the accounting (`follows.high_water_mark_usd`, `fee_ledger`) is
-designed to support:
+Rules (`packages/core/src/fees.ts`, `apps/web/src/server/copy/build.ts`):
 
-* Charged only on **realized** profit, per follow, above a **high-water
-  mark**.
-* Losses must be recovered before any new performance fee (HWM never resets
-  on loss).
-* Withdrawals reduce the HWM pro-rata; deposits raise it by the deposit —
-  so neither creates or destroys "profit".
-* The same profit is never charged twice (`fee_ledger` unique per
-  execution+kind; HWM monotonic).
-* Fee terms are locked per follow at follow time; changes apply only to new
-  follows.
+* **Realized profit only.** Buys, deposits, allocations and losing sells are
+  never charged.
+* **High-water mark per follow.** `follows.realized_pnl_usd` is the running
+  total of realized copy PnL. A fee is due only on the part of that total above
+  `follows.high_water_mark_usd`, which then moves up to the new total. Losses
+  must be recovered before anything is charged again; the HWM never decreases,
+  so the same profit is never charged twice.
+* **Conservative base.** Trade profit = the quote's guaranteed minimum output
+  (after the follower's slippage cap), valued at the current price, minus the
+  average cost of the tokens sold. The actual fill is usually better; that
+  extra profit stays above the HWM and is only charged if a later sell realizes
+  profit.
+* **Paid in the trade's own transaction.** The amounts are computed before
+  signing and added as SOL / USDC / USDT transfers in the same transaction as
+  the swap, so the follower's wallet shows them. The server refuses a signed
+  transaction that drops or changes them. Only sells into SOL, USDC or USDT
+  carry a fee. Fees under $0.01 in total are not charged (and don't move the HWM).
+* **One prepared plan per follow** at a time, and no new plan while a previous
+  copy is still confirming, so two sells can't both charge the same profit.
+* **Locked terms.** Basis points and payout wallets are stored on the follow
+  when it is created and can't be raised for that follow.
+* **Ledger.** Each confirmed fee writes two `fee_ledger` rows (creator,
+  platform) with the profit base, amount, USD value and transaction signature.
+
+Caveats, stated wherever fees are shown:
+
+* The calculation runs off-chain on LENS servers. It is **not enforced by an
+  on-chain program and has not been externally audited.**
+* When a recipient doesn't yet have a USDC/USDT account, the follower's
+  transaction creates it (about 0.002 SOL of rent, paid by the follower).
+* Performance-based fees on copy trading may be regulated in some
+  jurisdictions; get legal advice before a public launch.
+
+## Later revenue streams (not built)
+
+1. **Creator subscriptions** — optional flat monthly fee to follow.
+2. **Premium analytics** — deeper strategy analytics and comparisons.
+3. **API / developer access** (LENS NETWORK).
 
 LENS makes no performance guarantees, and all fee terms are shown before a
 follower confirms.

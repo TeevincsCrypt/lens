@@ -33,14 +33,6 @@ export function Pill({ children, tone = 'neutral', title }: { children: ReactNod
   );
 }
 
-export function DemoTag() {
-  return (
-    <Pill tone="warn" title="Synthetic demo data — not a real trader">
-      DEMO
-    </Pill>
-  );
-}
-
 const VERIFICATION: Record<Verification, { label: string; tone: 'up' | 'warn' | 'neutral'; help: string }> = {
   verified: {
     label: 'Verified on-chain',

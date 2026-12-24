@@ -115,7 +115,7 @@ export function LimitsList() {
     ['Max token exposure', true],
     ['Max slippage', true],
     ['Daily loss limit', true],
-    ['Pause if creator drawdown exceeds', true],
+    ['Pause at your loss limit', true],
     ['Skip tokens below liquidity floor', false],
   ];
   return (
@@ -148,5 +148,34 @@ export function ActivityLog({ items, now }: { items: ActivityView[]; now: number
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Worked example of the profit share on $100 of new profit (arithmetic, not a performance claim). */
+export function ProfitShare() {
+  const rows: Array<[string, string, string]> = [
+    ['You keep', '$99.00', 'bg-up'],
+    ['Creator · 0.7%', '$0.70', 'bg-brand'],
+    ['LENS · 0.3%', '$0.30', 'bg-[var(--color-lens)]'],
+  ];
+  return (
+    <div className="w-full max-w-[280px] rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+      <div className="text-[11px] text-faint">Example: a copied sell realizes $100 above your peak</div>
+      <div className="mt-3 flex h-2 overflow-hidden rounded-full">
+        <span className="grow bg-up" style={{ flexBasis: '90%' }} />
+        <span className="bg-brand" style={{ flexBasis: '7%' }} />
+        <span className="bg-[var(--color-lens)]" style={{ flexBasis: '3%' }} />
+      </div>
+      <ul className="mt-3 space-y-1.5 text-xs">
+        {rows.map(([k, v, c]) => (
+          <li key={k} className="flex items-center gap-2">
+            <span className={cx('size-1.5 rounded-full', c)} aria-hidden />
+            <span className="text-muted">{k}</span>
+            <span className="num ml-auto font-medium">{v}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 border-t border-line pt-2 text-[11px] text-faint">A losing sell: $0 fee. Bar widths exaggerated to be visible.</div>
+    </div>
   );
 }

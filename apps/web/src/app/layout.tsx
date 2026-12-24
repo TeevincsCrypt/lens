@@ -4,8 +4,6 @@ import { GeistMono } from 'geist/font/mono';
 import { Providers } from '@/components/providers';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { DemoBanner } from '@/components/demo-banner';
-import { dataMode } from '@/lib/config';
 import './globals.css';
 
 // Inter and Inter Display (SIL OFL 1.1), self-hosted and subset to Latin. See src/fonts/LICENSE-Inter.txt.
@@ -40,7 +38,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#0b0b26', colorScheme: 'light' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const demo = dataMode() === 'demo';
   return (
     <html lang="en" suppressHydrationWarning className={`${text.variable} ${display.variable} ${GeistMono.variable}`}>
       <body className="flex min-h-dvh flex-col font-sans">
@@ -48,7 +45,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
         <Providers>
           <SiteHeader />
-          {demo && <DemoBanner />}
           <main className="flex-1">{children}</main>
           <SiteFooter />
         </Providers>

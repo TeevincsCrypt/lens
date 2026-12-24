@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { StrategySummary } from '@/server/data/types';
 import { age, pct, shortAddress, signClass } from '@/lib/format';
 import { Sparkline } from './charts/sparkline';
-import { Avatar, DemoTag, RiskBadge, VerificationBadge } from './ui';
+import { Avatar, RiskBadge, VerificationBadge } from './ui';
 
 const STYLE_LABEL: Record<string, string> = {
   scalper: 'Scalper', swing: 'Swing', position: 'Position', momentum: 'Momentum', rotation: 'Rotation', algorithmic: 'Algorithmic', other: 'Mixed',
@@ -21,7 +21,6 @@ export function StrategyCard({ s }: { s: StrategySummary }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[15px] font-medium">{s.name}</h3>
-            {s.isDemo && <DemoTag />}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
             <span className="truncate">{s.creatorName}</span>

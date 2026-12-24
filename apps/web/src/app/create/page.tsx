@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import { CreateStrategy } from '@/components/create-strategy';
-import { dataMode } from '@/lib/config';
+import { hasDatabase } from '@/lib/config';
 import { PageIntro } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'For creators' };
+export const dynamic = 'force-dynamic';
 
 const POINTS = [
   ['Verified, not self-reported', 'Your track record is computed from your wallet\'s on-chain swaps. Nothing you type affects your numbers.'],
   ['Judged on more than profit', 'Followers see drawdown, consistency, hold time and sample size alongside returns.'],
-  ['Your keys stay yours', 'Listing requires a signed message only. LENS never touches the creator wallet.'],
+  ['Earn from results, not hype', 'You receive 0.7% of the realized profit your followers make copying you, paid on-chain in their own transactions.'],
 ] as const;
 
 export default function CreatePage() {
@@ -27,7 +28,7 @@ export default function CreatePage() {
         ))}
       </div>
       <div className="mt-10">
-        <CreateStrategy live={dataMode() === 'live'} />
+        <CreateStrategy configured={hasDatabase()} />
       </div>
     </div>
   );

@@ -67,6 +67,22 @@ const REASONS: Record<string, string> = {
   slippage_exceeded: 'Slippage exceeded — transaction reverted, no funds moved',
   stale_signal: 'Signal too old',
   invalid_signal: 'Invalid signal',
+  invalid_settings: 'Invalid follow settings',
+  no_position: 'You hold none of this token from copying',
+  daily_loss_limit: 'Daily loss limit reached',
+  follow_not_active: 'Follow was not active',
+  insufficient_liquidity: 'Token liquidity below your minimum',
+  max_drawdown: 'Loss limit reached — following auto-paused',
+  price_impact: 'Price impact above your slippage limit',
+  token_denied: 'Token is on your deny list',
+  token_not_allowed: 'Token not on your allow list',
+  unsupported_token: 'Token not supported (low liquidity or freeze authority)',
+  onchain_error: 'Transaction failed on-chain — no swap happened',
+  send_failed: 'Network rejected the transaction — nothing traded',
+  blockhash_expired: 'Transaction expired before landing',
+  unexpected_balances: 'Could not match balances to the swap',
+  follow_pause: 'Cancelled — you paused following',
+  follow_stop: 'Cancelled — you stopped following',
 };
 
 /** Human label for an execution skip/failure reason code. */

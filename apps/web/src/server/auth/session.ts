@@ -46,10 +46,8 @@ export async function verifySession(token: string | undefined): Promise<Session 
 }
 
 /**
- * Stateless, HMAC-signed sign-in challenge. In live mode the nonce is additionally
- * stored and consumed in Postgres (single use). In demo mode there is no database, so
- * replay protection is limited to the 5-minute expiry — acceptable because demo
- * sessions guard nothing.
+ * Stateless, HMAC-signed sign-in challenge. The nonce is additionally stored and
+ * consumed in Postgres, so each challenge can be used once.
  */
 export interface Challenge {
   address: string;

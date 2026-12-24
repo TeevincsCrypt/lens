@@ -9,7 +9,6 @@
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
-    "db:migrate": "pnpm --filter @lens/db migrate",
-    "db:seed-demo": "pnpm --filter @lens/db seed-demo"
+    "db:migrate": "pnpm --filter @lens/db migrate"
   }
 }
