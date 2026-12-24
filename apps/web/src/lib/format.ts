@@ -58,3 +58,19 @@ export function signClass(n: number | null | undefined): string {
   if (n === null || n === undefined || n === 0 || !Number.isFinite(n)) return 'text-fg';
   return n > 0 ? 'text-up' : 'text-down';
 }
+
+const REASONS: Record<string, string> = {
+  below_minimum: 'Below your minimum trade size',
+  exposure_limit_reached: 'Token exposure limit reached',
+  insufficient_balance: 'Insufficient balance',
+  creator_portfolio_unknown: 'Creator portfolio value unknown',
+  slippage_exceeded: 'Slippage exceeded — transaction reverted, no funds moved',
+  stale_signal: 'Signal too old',
+  invalid_signal: 'Invalid signal',
+};
+
+/** Human label for an execution skip/failure reason code. */
+export function reasonLabel(code: string | null | undefined): string {
+  if (!code) return '';
+  return REASONS[code] ?? code.replace(/_/g, ' ');
+}

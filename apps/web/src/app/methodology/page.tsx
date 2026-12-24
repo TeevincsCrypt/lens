@@ -5,9 +5,9 @@ export const metadata: Metadata = { title: 'Methodology' };
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 border-t border-line py-10">
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-      <div className="mt-4 space-y-3 text-sm leading-relaxed text-muted [&_strong]:font-medium [&_strong]:text-fg">{children}</div>
+    <section id={id} className="scroll-mt-24 border-t border-line py-12">
+      <h2 className="font-display text-[28px] font-light leading-tight">{title}</h2>
+      <div className="mt-5 space-y-4 text-[15px] leading-[1.7] text-muted [&_strong]:font-medium [&_strong]:text-fg">{children}</div>
     </section>
   );
 }
@@ -19,17 +19,21 @@ const TOC = [
 
 export default function MethodologyPage() {
   return (
-    <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[200px_1fr]">
+    <div className="mx-auto grid max-w-6xl gap-12 px-4 pb-10 pt-14 sm:px-6 lg:grid-cols-[210px_1fr]">
       <nav className="hidden lg:block" aria-label="On this page">
-        <ul className="sticky top-24 space-y-2 text-sm">
+        <div className="sticky top-28">
+        <div className="eyebrow">On this page</div>
+        <ul className="mt-4 space-y-2.5 border-l border-line pl-4 text-[13px]">
           {TOC.map(([id, t]) => (
             <li key={id}><a href={`#${id}`} className="text-muted hover:text-fg">{t}</a></li>
           ))}
         </ul>
+        </div>
       </nav>
       <div className="max-w-3xl">
-        <h1 className="text-2xl font-semibold tracking-tight">Methodology</h1>
-        <p className="mt-2 text-sm text-muted">How LENS turns on-chain activity into the numbers you see — and what it deliberately leaves out.</p>
+        <div className="eyebrow">Trust</div>
+        <h1 className="font-display mt-4 text-[clamp(34px,4.4vw,52px)] font-light leading-[1.02]">Methodology</h1>
+        <p className="mb-10 mt-4 text-[15px] leading-relaxed text-muted">How LENS turns on-chain activity into the numbers you see, and what it deliberately leaves out.</p>
 
         <Section id="what-counts" title="What counts as a trade">
           <p>LENS indexes only wallets whose owners have <strong>opted in by signing a message</strong>. For each transaction, it computes what the wallet actually gave and received from the transaction&apos;s balance changes, independent of which DEX was used.</p>

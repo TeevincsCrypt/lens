@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { CreateStrategy } from '@/components/create-strategy';
 import { dataMode } from '@/lib/config';
+import { PageIntro } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'For creators' };
 
@@ -12,14 +13,16 @@ const POINTS = [
 
 export default function CreatePage() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <h1 className="text-2xl font-semibold tracking-tight">List your strategy</h1>
-      <p className="mt-1.5 max-w-2xl text-sm text-muted">Let others follow your Solana spot trades with their own capital and their own risk limits.</p>
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
-        {POINTS.map(([t, d]) => (
-          <div key={t} className="rounded-xl border border-line p-4">
-            <div className="text-sm font-medium">{t}</div>
-            <p className="mt-1 text-xs leading-relaxed text-muted">{d}</p>
+    <div className="mx-auto max-w-5xl px-4 pb-10 pt-14 sm:px-6">
+      <PageIntro eyebrow="For creators" title="List your strategy">
+        Let others follow your Solana spot trades with their own capital and their own risk limits.
+      </PageIntro>
+      <div className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
+        {POINTS.map(([t, d], i) => (
+          <div key={t} className="bg-surface p-5">
+            <div className="font-display text-2xl font-light text-faint">0{i + 1}</div>
+            <div className="mt-6 text-sm font-medium">{t}</div>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{d}</p>
           </div>
         ))}
       </div>

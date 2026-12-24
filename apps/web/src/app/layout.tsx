@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { GeistSans } from 'geist/font/sans';
+import localFont from 'next/font/local';
 import { GeistMono } from 'geist/font/mono';
 import { Providers } from '@/components/providers';
 import { SiteHeader } from '@/components/site-header';
@@ -8,23 +8,46 @@ import { DemoBanner } from '@/components/demo-banner';
 import { dataMode } from '@/lib/config';
 import './globals.css';
 
+// Inter and Inter Display (SIL OFL 1.1), self-hosted and subset to Latin. See src/fonts/LICENSE-Inter.txt.
+const text = localFont({
+  variable: '--font-text',
+  display: 'swap',
+  src: [
+    { path: '../fonts/Inter-Regular.woff2', weight: '400', style: 'normal' },
+    { path: '../fonts/Inter-Medium.woff2', weight: '500', style: 'normal' },
+    { path: '../fonts/Inter-SemiBold.woff2', weight: '600', style: 'normal' },
+  ],
+});
+const display = localFont({
+  variable: '--font-display-face',
+  display: 'swap',
+  src: [
+    { path: '../fonts/InterDisplay-Light.woff2', weight: '300', style: 'normal' },
+    { path: '../fonts/InterDisplay-Regular.woff2', weight: '400', style: 'normal' },
+    { path: '../fonts/InterDisplay-Medium.woff2', weight: '500', style: 'normal' },
+  ],
+});
+
 export const metadata: Metadata = {
-  title: { default: 'LENS — Discover strategies. Follow traders. Stay in control.', template: '%s · LENS' },
+  metadataBase: new URL('https://lenstrade.vercel.app'),
+  title: { default: 'LENS — Every trade, in plain sight', template: '%s · LENS' },
   description:
-    'LENS is a Solana social trading protocol: discover verifiable on-chain spot strategies and mirror eligible trades with your own capital and your own limits.',
+    'Discover Solana traders with verified on-chain records and mirror their spot trades with your own wallet, your own sizing and your own limits.',
+  openGraph: { siteName: 'LENS', type: 'website' },
+  twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { themeColor: '#0a0b0d', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#0a0a0a', colorScheme: 'light' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const demo = dataMode() === 'demo';
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body className="min-h-dvh font-sans">
+    <html lang="en" className={`${text.variable} ${display.variable} ${GeistMono.variable}`}>
+      <body className="flex min-h-dvh flex-col font-sans">
         <Providers>
           <SiteHeader />
           {demo && <DemoBanner />}
-          <main>{children}</main>
+          <main className="flex-1">{children}</main>
           <SiteFooter />
         </Providers>
       </body>

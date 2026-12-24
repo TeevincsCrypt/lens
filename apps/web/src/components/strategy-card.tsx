@@ -14,7 +14,7 @@ export function StrategyCard({ s }: { s: StrategySummary }) {
   return (
     <Link
       href={`/strategies/${s.slug}`}
-      className="group flex flex-col rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-surface-2"
+      className="group flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-[var(--shadow-float)]"
     >
       <div className="flex items-start gap-3">
         <Avatar name={s.creatorName} />
@@ -33,7 +33,7 @@ export function StrategyCard({ s }: { s: StrategySummary }) {
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <VerificationBadge v={s.verification} />
-        <span className="rounded-md border border-line px-1.5 py-0.5 text-[11px] leading-none text-muted">{styleLabel(s.style)}</span>
+        <span className="rounded-full border border-line bg-surface px-2 py-[3px] text-[11px] leading-none text-muted">{styleLabel(s.style)}</span>
       </div>
 
       {m ? (
@@ -41,7 +41,7 @@ export function StrategyCard({ s }: { s: StrategySummary }) {
           <div className="mt-4 flex items-end justify-between gap-3">
             <div>
               <div className="text-xs text-muted">Total return</div>
-              <div className={`num mt-0.5 text-xl font-medium ${signClass(m.totalReturn)}`}>{pct(m.totalReturn, 1, true)}</div>
+              <div className={`num mt-0.5 font-display text-[28px] font-light leading-none ${signClass(m.totalReturn)}`}>{pct(m.totalReturn, 1, true)}</div>
             </div>
             <Sparkline points={m.sparkline} label={`Equity curve for ${s.name}`} />
           </div>

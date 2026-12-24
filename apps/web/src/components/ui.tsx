@@ -6,13 +6,13 @@ export function cx(...xs: Array<string | false | null | undefined>): string {
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('rounded-xl border border-line bg-surface', className)}>{children}</div>;
+  return <div className={cx('rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)]', className)}>{children}</div>;
 }
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-4">
-      <h2 className="text-sm font-medium text-fg">{children}</h2>
+      <h2 className="text-[15px] font-medium text-fg">{children}</h2>
       {aside && <div className="text-xs text-faint">{aside}</div>}
     </div>
   );
@@ -27,7 +27,7 @@ export function Pill({ children, tone = 'neutral', title }: { children: ReactNod
     accent: 'border-accent/30 text-accent',
   } as const;
   return (
-    <span title={title} className={cx('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none', tones[tone])}>
+    <span title={title} className={cx('inline-flex items-center gap-1 rounded-full border bg-surface px-2 py-[3px] text-[11px] font-medium leading-none', tones[tone])}>
       {children}
     </span>
   );
@@ -92,12 +92,12 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden
-      className="inline-flex shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold"
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-medium ring-1 ring-inset ring-black/5"
       style={{
         width: size,
         height: size,
-        background: `oklch(0.32 0.05 ${hue})`,
-        color: `oklch(0.9 0.06 ${hue})`,
+        background: `oklch(0.9 0.035 ${hue})`,
+        color: `oklch(0.34 0.07 ${hue})`,
         fontSize: size * 0.36,
       }}
     >
@@ -112,7 +112,7 @@ export function Stat({ label, value, sub, valueClass, help }: { label: string; v
       <div className="text-xs text-muted" title={help}>
         {label}
       </div>
-      <div className={cx('num mt-1 text-lg font-medium', valueClass)}>{value}</div>
+      <div className={cx('num mt-1 font-display text-xl font-normal !tracking-[-0.02em]', valueClass)}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-faint">{sub}</div>}
     </div>
   );
@@ -127,6 +127,20 @@ export function CheckIcon() {
 }
 
 export const buttonPrimary =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-bg transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40';
 export const buttonSecondary =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-fg hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-transparent px-4 text-sm font-medium text-fg transition-colors hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-40';
+
+/** Page intro: eyebrow, light display headline, short description. */
+export function PageIntro({ eyebrow, title, children, aside }: { eyebrow?: string; title: ReactNode; children?: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-6">
+      <div className="max-w-3xl">
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+        <h1 className={cx('font-display text-[clamp(34px,4.4vw,52px)] font-light leading-[1.02]', eyebrow && 'mt-4')}>{title}</h1>
+        {children && <div className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{children}</div>}
+      </div>
+      {aside}
+    </div>
+  );
+}

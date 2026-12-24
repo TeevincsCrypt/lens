@@ -25,7 +25,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
   const now = m?.asOf ?? Date.now();
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 pb-10 pt-10 sm:px-6">
       <Link href="/strategies" className="text-sm text-muted hover:text-fg">← All strategies</Link>
 
       <div className="mt-6 flex flex-wrap items-start justify-between gap-6">
@@ -33,7 +33,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
           <Avatar name={s.creatorName} size={56} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{s.name}</h1>
+              <h1 className="font-display text-[clamp(30px,3.6vw,44px)] font-light leading-[1.05]">{s.name}</h1>
               {s.isDemo && <DemoTag />}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
@@ -49,14 +49,14 @@ export default async function StrategyPage({ params }: { params: Promise<{ slug:
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <VerificationBadge v={s.verification} />
-              <span className="rounded-md border border-line px-1.5 py-0.5 text-[11px] leading-none text-muted">{styleLabel(s.style)}</span>
+              <span className="rounded-full border border-line bg-surface px-2 py-[3px] text-[11px] leading-none text-muted">{styleLabel(s.style)}</span>
               {m && <RiskBadge level={m.riskLevel} />}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <div className="num text-lg font-medium">{s.followerCount.toLocaleString()}</div>
+            <div className="num font-display text-2xl font-light">{s.followerCount.toLocaleString()}</div>
             <div className="text-xs text-muted">followers</div>
           </div>
           <Link href={`/strategies/${s.slug}/follow`} className={buttonPrimary}>Follow strategy</Link>

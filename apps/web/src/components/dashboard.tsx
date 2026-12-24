@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import type { DashboardView } from '@/server/data/types';
-import { pct, qty, relativeTime, signClass, usd } from '@/lib/format';
+import { pct, qty, reasonLabel, relativeTime, signClass, usd } from '@/lib/format';
 import { EquityChart } from './charts/equity-chart';
 import { SideTag, TxLink } from './trades-table';
 import { Card, DemoTag, SectionTitle, Stat, cx } from './ui';
@@ -11,15 +11,6 @@ import { Card, DemoTag, SectionTitle, Stat, cx } from './ui';
 const TABS = ['Overview', 'My strategies', 'Positions', 'Activity', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 
-const REASONS: Record<string, string> = {
-  below_minimum: 'Below your minimum trade size',
-  exposure_limit_reached: 'Token exposure limit reached',
-  insufficient_balance: 'Insufficient balance',
-  creator_portfolio_unknown: 'Creator portfolio value unknown',
-  slippage_exceeded: 'Slippage exceeded — transaction reverted, no funds moved',
-  stale_signal: 'Signal too old',
-  invalid_signal: 'Invalid signal',
-};
 
 function StatusTag({ status }: { status: 'confirmed' | 'skipped' | 'failed' }) {
   const c = { confirmed: 'text-up', skipped: 'text-muted', failed: 'text-down' }[status];
@@ -201,7 +192,7 @@ export function Dashboard({ data, now }: { data: DashboardView; now: number }) {
                       ) : (
                         <span className="text-muted">{a.input.symbol} → {a.output.symbol}</span>
                       )}
-                      {a.reason && <div className="mt-0.5 text-xs text-faint">{REASONS[a.reason] ?? a.reason}</div>}
+                      {a.reason && <div className="mt-0.5 text-xs text-faint">{reasonLabel(a.reason)}</div>}
                     </td>
                     <td className="px-4 py-3 text-muted">{a.strategyName}</td>
                     <td className="num px-4 py-3 text-right">{usd(a.usdValue)}</td>

@@ -1,0 +1,139 @@
+import type { ActivityView, StrategySummary } from '@/server/data/types';
+import { pct, qty, reasonLabel, relativeTime } from '@/lib/format';
+import { LensMark } from '../brand';
+import { cx } from '../ui';
+
+export function BentoCard({ title, body, children, className }: { title: string; body: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cx('flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)]', className)}>
+      <div className="paper-grid relative flex min-h-[220px] flex-1 items-center justify-center border-b border-line bg-surface-2 p-6">{children}</div>
+      <div className="p-6">
+        <h3 className="text-[15px] font-medium">{title}</h3>
+        <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{body}</p>
+      </div>
+    </div>
+  );
+}
+
+const chip = 'rounded-full border border-line bg-surface px-2.5 py-1.5 text-[11px] sm:px-3 sm:text-xs shadow-[var(--shadow-card)] whitespace-nowrap';
+
+/** Inputs converging into LENS, then out to metrics. */
+export function VerifyFlow() {
+  const inputs = ['Wallet signature', 'Indexed swap history', 'USD price at trade time'];
+  return (
+    <div className="grid w-full max-w-xl grid-cols-[auto_1fr_auto_1fr_auto] items-center">
+      <div className="flex flex-col gap-5">
+        {inputs.map((t) => (
+          <span key={t} className={chip}>{t}</span>
+        ))}
+      </div>
+      <svg viewBox="0 0 100 120" preserveAspectRatio="none" className="h-[132px] w-full min-w-3" aria-hidden>
+        {[16, 60, 104].map((y) => (
+          <path key={y} d={`M0 ${y} C 55 ${y}, 45 60, 100 60`} fill="none" stroke="var(--color-line-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        ))}
+      </svg>
+      <span className="theme-ink flex size-14 items-center justify-center rounded-2xl bg-bg shadow-[var(--shadow-float)]">
+        <LensMark className="h-4 w-auto" />
+      </span>
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-[10px] w-full" aria-hidden>
+        <path d="M0 5 H100" stroke="var(--color-line-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" strokeDasharray="3 3" />
+      </svg>
+      <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-xs shadow-[var(--shadow-card)]">
+        {['Return', 'Drawdown', 'Consistency'].map((t) => (
+          <span key={t} className="flex items-center gap-2 whitespace-nowrap">
+            <span className="size-1.5 rounded-full bg-fg" aria-hidden />
+            {t}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function RankPanel({ s }: { s: StrategySummary | undefined }) {
+  const m = s?.metrics;
+  if (!s || !m) return <span className="text-sm text-faint">No ranked strategies yet.</span>;
+  const rows: Array<[string, string, number]> = [
+    ['Consistency score', m.consistencyScore.toFixed(0), m.consistencyScore / 100],
+    ['Max drawdown', pct(-m.maxDrawdown, 1), Math.min(1, m.maxDrawdown / 0.5)],
+    ['Win rate', pct(m.winRate, 0), m.winRate ?? 0],
+    ['Sample size', `${m.tradeCount} trades`, Math.min(1, m.tradeCount / 800)],
+  ];
+  return (
+    <div className="w-full max-w-[260px] rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+      <div className="truncate text-xs font-medium">{s.name}</div>
+      <div className="mt-3 space-y-3">
+        {rows.map(([k, v, f]) => (
+          <div key={k}>
+            <div className="flex justify-between text-[11px]">
+              <span className="text-muted">{k}</span>
+              <span className="num font-medium">{v}</span>
+            </div>
+            <div className="mt-1 h-1 rounded-full bg-surface-3">
+              <div className="h-1 rounded-full bg-fg" style={{ width: `${Math.max(4, f * 100)}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SizingExample() {
+  return (
+    <div className="w-full max-w-[280px] space-y-2 text-xs">
+      <div className="rounded-xl border border-line bg-surface p-3 shadow-[var(--shadow-card)]">
+        <div className="text-[10px] uppercase tracking-[0.14em] text-faint">Creator</div>
+        <div className="mt-1">Buys with <span className="num font-medium">8%</span> of their portfolio</div>
+      </div>
+      <div className="flex justify-center text-faint" aria-hidden>↓</div>
+      <div className="rounded-xl border border-fg bg-fg p-3 text-bg shadow-[var(--shadow-float)]">
+        <div className="text-[10px] uppercase tracking-[0.14em] opacity-60">You, $1,000 allocated</div>
+        <div className="mt-1">Buy <span className="num font-medium">$80</span>, capped by your per-trade limit</div>
+      </div>
+      <p className="pt-1 text-center text-[10px] text-faint">Illustrative example of proportional sizing</p>
+    </div>
+  );
+}
+
+export function LimitsList() {
+  const rules: Array<[string, boolean]> = [
+    ['Max per trade', true],
+    ['Max token exposure', true],
+    ['Max slippage', true],
+    ['Daily loss limit', true],
+    ['Pause if creator drawdown exceeds', true],
+    ['Skip tokens below liquidity floor', false],
+  ];
+  return (
+    <ul className="w-full max-w-[280px] divide-y divide-line rounded-xl border border-line bg-surface text-xs shadow-[var(--shadow-card)]">
+      {rules.map(([t, on]) => (
+        <li key={t} className="flex items-center justify-between gap-3 px-3 py-2">
+          <span className="text-muted">{t}</span>
+          <span className={cx('relative h-4 w-7 shrink-0 rounded-full transition-colors', on ? 'bg-fg' : 'bg-surface-3')} role="img" aria-label={on ? 'On' : 'Off'}>
+            <span className={cx('absolute top-0.5 size-3 rounded-full bg-bg shadow', on ? 'left-3.5' : 'left-0.5')} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ActivityLog({ items, now }: { items: ActivityView[]; now: number }) {
+  if (items.length === 0) return <span className="text-sm text-faint">Copied trades will appear here.</span>;
+  return (
+    <ul className="w-full max-w-[300px] space-y-2 text-xs">
+      {items.map((a) => (
+        <li key={a.id} className="rounded-xl border border-line bg-surface p-2.5 shadow-[var(--shadow-card)]">
+          <div className="flex items-center gap-2">
+            <span className={cx('size-1.5 rounded-full', a.status === 'confirmed' ? 'bg-up' : a.status === 'skipped' ? 'bg-warn' : 'bg-down')} aria-hidden />
+            <span className="font-medium capitalize">{a.status === 'confirmed' ? (a.side === 'sell' ? 'Sold' : 'Bought') : a.status}</span>
+            <span className="num text-muted">{a.status === 'confirmed' ? `${qty(a.output.amount)} ${a.output.symbol}` : a.output.symbol}</span>
+            <span className="ml-auto text-[10px] text-faint">{relativeTime(a.ts, now)}</span>
+          </div>
+          {a.reason && <p className="mt-1 line-clamp-2 pl-3.5 text-[11px] leading-snug text-muted">{reasonLabel(a.reason)}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}

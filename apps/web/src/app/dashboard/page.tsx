@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Dashboard } from '@/components/dashboard';
 import { SignInPanel } from '@/components/sign-in-panel';
+import { PageIntro } from '@/components/ui';
 import { getRepository } from '@/server/data';
 import { currentSession } from '@/server/auth/request';
 
@@ -12,12 +13,11 @@ export default async function DashboardPage() {
   const session = await currentSession();
   const data = await repo.getDashboard(session?.wallet ?? null);
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-      <p className="mt-1.5 text-sm text-muted">
+    <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6">
+      <PageIntro eyebrow="Portfolio" title="Dashboard">
         {repo.mode === 'demo' ? 'Demo simulation of a follower portfolio.' : 'Your followed strategies, positions and copy activity.'}
-      </p>
-      <div className="mt-8">
+      </PageIntro>
+      <div className="mt-10">
         {data ? (
           <Dashboard data={data} now={Date.now()} />
         ) : (
