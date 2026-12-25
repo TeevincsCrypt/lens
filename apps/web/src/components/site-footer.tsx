@@ -3,7 +3,7 @@ import { Logo } from './brand';
 
 const COLS = [
   { title: 'Product', links: [['Strategies', '/strategies'], ['Dashboard', '/dashboard'], ['For creators', '/create']] },
-  { title: 'Trust', links: [['Methodology', '/methodology'], ['Risk disclosure', '/methodology#risk'], ['Security model', '/methodology#security']] },
+  { title: 'Trust', links: [['Whitepaper', '/whitepaper'], ['Methodology', '/methodology'], ['Risk disclosure', '/methodology#risk'], ['Security model', '/methodology#security']] },
 ] as const;
 
 export function SiteFooter() {

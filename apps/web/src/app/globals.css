@@ -304,3 +304,13 @@ html.js .reveal:not([data-in]) .assemble .c { transform: scale(0.2); opacity: 0;
     animation: none !important;
   }
 }
+
+/* Print / "Download PDF": just the document, in light colours. */
+@media print {
+  @page { margin: 18mm 16mm; }
+  header, footer { display: none !important; }
+  body { background: #fff !important; }
+  table, pre { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  a { text-decoration: none; }
+}

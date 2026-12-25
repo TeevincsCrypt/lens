@@ -12,6 +12,7 @@ const NAV = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/create', label: 'For creators' },
   { href: '/methodology', label: 'Methodology' },
+  { href: '/whitepaper', label: 'Whitepaper' },
 ];
 
 export function SiteHeader() {
