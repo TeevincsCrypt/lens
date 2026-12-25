@@ -273,44 +273,6 @@ export function ActivityTable({ activity, now, feesPaidUsd, sources = true }: { 
   );
 }
 
-export function EarningsSection({ earnings }: { earnings: NonNullable<DashboardView['earnings']> }) {
-  return (
-    <div className="space-y-6">
-      <Card className="grid grid-cols-2 gap-6 p-5 md:grid-cols-3">
-        <Stat label="Profit share received" value={usd(earnings.totalUsd)} sub="0.7% of followers' realized profit" />
-        <Stat label="Followers" value={earnings.strategies.reduce((n, s) => n + s.followers, 0)} />
-        <Stat label="Payments" value={earnings.strategies.reduce((n, s) => n + s.payments, 0)} sub="each one an on-chain transfer" />
-      </Card>
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead className="text-xs text-faint">
-            <tr className="border-b border-line">
-              {['Strategy', 'Followers', 'Payments', 'Received'].map((h, i) => (
-                <th key={h} className={cx('px-4 py-3 font-normal', i === 0 ? 'text-left' : 'text-right')}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {earnings.strategies.map((s) => (
-              <tr key={s.slug} className="border-b border-line/60 last:border-0">
-                <td className="px-4 py-3"><Link href={`/strategies/${s.slug}`} className="font-medium hover:underline">{s.name}</Link></td>
-                <td className="num px-4 py-3 text-right">{s.followers}</td>
-                <td className="num px-4 py-3 text-right">{s.payments}</td>
-                <td className="num px-4 py-3 text-right">{usd(s.earnedUsd)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-      <p className="text-xs leading-relaxed text-faint">
-        Payments arrive directly in your strategy wallet, in SOL, USDC or USDT, inside the follower&apos;s own sell transaction.
-        They only happen when a follower realizes profit above their previous peak. Amounts are valued at the time of the trade.
-        Exit rules on mirrored positions follow the same rule; intents and your own positions are never charged.
-      </p>
-    </div>
-  );
-}
-
 export function SettingsSection({ data, summary }: { data: DashboardView; summary: TradingSummary }) {
   const { busy, error, control } = useFollowControl();
   const router = useRouter();

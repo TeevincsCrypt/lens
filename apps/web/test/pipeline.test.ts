@@ -229,4 +229,39 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
     const [v] = await sql<{ basis_version: string }[]>`select basis_version from follows where id = ${followId}`;
     expect(Number(v!.basis_version)).toBeGreaterThan(1);
   });
+
+  it('reports creator analytics from recorded follows, trades and fee payments only', async () => {
+    const { getCreatorAnalytics } = await import('@/server/data/creator');
+    const [c] = await sql<{ creator_id: string }[]>`select creator_id from strategies where id = ${strategyId}`;
+    const a = (await getCreatorAnalytics(sql, c!.creator_id, { range: '90d' }))!;
+    const [ledger] = await sql<{ n: number; usd: string }[]>`
+      select count(*)::int as n, coalesce(sum(usd_value), 0) as usd from fee_ledger where role = 'creator'`;
+    const [trades] = await sql<{ n: number }[]>`select count(*)::int as n from copy_executions where follow_id = ${followId} and status = 'confirmed'`;
+    expect(a.totals.payments).toBe(ledger!.n);
+    expect(a.totals.earnedUsd).toBeCloseTo(Number(ledger!.usd));
+    expect(a.totals.periodEarnedUsd).toBeCloseTo(Number(ledger!.usd));
+    expect(a.totals.following).toBe(1);
+    expect(a.totals.periodNew).toBe(1);
+    expect(a.followers).toHaveLength(1);
+    expect(a.followers[0]).toMatchObject({ wallet: followerAddr, status: 'active', tradesCopied: trades!.n });
+    expect(a.followers[0]!.paidYouUsd).toBeCloseTo(Number(ledger!.usd));
+    // One point per UTC day; today the follower is counted, and the earnings buckets add up.
+    expect(a.followerSeries).toHaveLength(90);
+    expect(a.followerSeries.at(-1)!.count).toBe(1);
+    expect(a.followerSeries[0]!.count).toBe(0);
+    expect(a.earningsSeries.reduce((t, b) => t + b.usd, 0)).toBeCloseTo(Number(ledger!.usd));
+    expect(a.earningsSeries.reduce((t, b) => t + b.payments, 0)).toBe(ledger!.n);
+
+    // A follower who stopped stays listed (as stopped) for the period, and no longer counts.
+    await sql`update follows set status = 'stopped', stopped_at = now() where id = ${followId}`;
+    const b = (await getCreatorAnalytics(sql, c!.creator_id, { range: '30d' }))!;
+    expect(b.totals.following).toBe(0);
+    expect(b.totals.periodStopped).toBe(1);
+    expect(b.followers[0]!.status).toBe('stopped');
+    expect(b.followerSeries).toHaveLength(30);
+    expect(b.followerSeries.at(-1)!.count).toBe(0);
+    // Someone who is not a creator gets nothing.
+    const [f] = await sql<{ follower_id: string }[]>`select follower_id from follows where id = ${followId}`;
+    expect(await getCreatorAnalytics(sql, f!.follower_id, {})).toBeNull();
+  });
 });
