@@ -61,6 +61,8 @@ export interface ExecutionPlan {
   messageB64: string;
   lastValidBlockHeight: number;
   builtAt: number;
+  /** follows.basis_version read before the position, PnL and high-water mark (mirrored only). */
+  basisVersion: number | null;
 }
 
 const toIx = (j: JupInstruction) =>
@@ -112,6 +114,10 @@ export async function buildCopyTransaction(sql: Sql, executionId: string, follow
   const mirrored = ex.follow_id !== null;
   const platformWallet = treasuryWallet();
   if (mirrored && !platformWallet) throw new CopyError('fees_not_configured', 'LENS treasury wallet is not configured.', 503);
+  // Read before anything the profit share depends on, so a trade that confirms meanwhile makes it stale.
+  const basisVersion = mirrored
+    ? Number((await sql<{ v: string }[]>`select basis_version::text as v from follows where id = ${ex.follow_id}`)[0]?.v ?? 0)
+    : null;
   const token = ex.side === 'buy' ? ex.output_mint : ex.input_mint;
   const [busy] = mirrored
     ? await sql`select 1 from copy_executions where follow_id = ${ex.follow_id} and status = 'submitted' and id <> ${ex.id} limit 1`
@@ -288,6 +294,7 @@ export async function buildCopyTransaction(sql: Sql, executionId: string, follow
     messageB64: Buffer.from(message.serialize()).toString('base64'),
     lastValidBlockHeight: bh.lastValidBlockHeight,
     builtAt: Date.now(),
+    basisVersion,
   };
   // Only one prepared plan per follow at a time, so two unsent sells can't both charge the same profit.
   await sql.begin(async (t) => {

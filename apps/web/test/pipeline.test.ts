@@ -192,4 +192,41 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
     const [f] = await sql<{ follower_id: string }[]>`select follower_id from follows where id = ${followId}`;
     expect(row).toEqual({ user_id: f!.follower_id, source: 'mirror' });
   });
+
+  it('refuses a profit-share sell whose basis changed after it was prepared', async () => {
+    // A profitable mirrored position and a manual close on it: the plan charges a profit share.
+    chain.tokenPrice = 30;
+    setBal(followerAddr, TOKEN, 4_000_000n);
+    await sql`update follower_positions set quantity = 4000000, cost_basis_usd = 40 where follow_id = ${followId} and mint = ${TOKEN}`;
+    const [f] = await sql<{ follower_id: string }[]>`select follower_id from follows where id = ${followId}`;
+    const [close] = await sql<{ id: string }[]>`
+      insert into copy_executions (user_id, follow_id, source, status, side, input_mint, output_mint, planned_in_amount, expires_at)
+      values (${f!.follower_id}, ${followId}, 'manual', 'awaiting_signature', 'sell', ${TOKEN}, ${USDC}, 4000000, now() + interval '5 minutes')
+      returning id`;
+    const prepare = async () => {
+      chain.nextQuote = { inAmount: 4_000_000n, outAmount: 120_000_000n, threshold: 119_000_000n };
+      const built = await mod.build.buildCopyTransaction(sql, close!.id, followerAddr);
+      expect(built.plan.fee.charged).toBe(true);
+      const tx = VersionedTransaction.deserialize(Buffer.from(built.transaction, 'base64'));
+      tx.sign([follower]);
+      return Buffer.from(tx.serialize()).toString('base64');
+    };
+    const signed = await prepare();
+
+    // Meanwhile another trade on the same follow confirms (finalize bumps basis_version).
+    await sql`update follows set basis_version = basis_version + 1 where id = ${followId}`;
+    const sentBefore = chain.sent.length;
+    await expect(mod.submit.submitSignedCopy(sql, close!.id, followerAddr, signed)).rejects.toMatchObject({ code: 'stale_plan' });
+    const [after] = await sql<{ status: string; plan: unknown }[]>`select status, plan from copy_executions where id = ${close!.id}`;
+    expect(after).toEqual({ status: 'awaiting_signature', plan: null });
+    expect(chain.sent.length).toBe(sentBefore);
+
+    // Prepared again from the new basis, it goes through.
+    const again = await prepare();
+    chain.onSend = (sig) => { chainSwap(followerAddr, [[TOKEN, -4_000_000n, 6], [USDC, 119_000_000n, 6]], sig); };
+    const res = await mod.submit.submitSignedCopy(sql, close!.id, followerAddr, again);
+    expect(res.status).toBe('confirmed');
+    const [v] = await sql<{ basis_version: string }[]>`select basis_version from follows where id = ${followId}`;
+    expect(Number(v!.basis_version)).toBeGreaterThan(1);
+  });
 });

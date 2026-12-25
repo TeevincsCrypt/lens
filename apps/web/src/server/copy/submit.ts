@@ -72,9 +72,25 @@ export async function submitSignedCopy(sql: Sql, executionId: string, followerWa
     throw new CopyError('bad_signature', 'The transaction is not signed by your wallet.', 400);
   }
   const signature = bs58.encode(tx.signatures[0]!);
-  const claimed = await sql`update copy_executions set status = 'submitted', signature = ${signature}, updated_at = now()
-                            where id = ${ex.id} and status = 'awaiting_signature' returning id`;
-  if (claimed.length === 0) throw new CopyError('not_awaiting', 'This trade was already submitted.');
+  // A profit share is computed from the follow's position, PnL and high-water mark when the plan
+  // was built. If another trade on the follow confirmed since (basis_version moved) or is in flight,
+  // that basis is stale and the same profit could be charged twice: refuse, and have the user
+  // prepare it again. Plans from before basis_version existed count as stale.
+  const feeCharged = ex.plan.fee.charged;
+  const basisVersion = String(ex.plan.basisVersion ?? -1);
+  const claimed = await sql`
+    update copy_executions e set status = 'submitted', signature = ${signature}, updated_at = now()
+    where e.id = ${ex.id} and e.status = 'awaiting_signature'
+      and (not ${feeCharged} or (
+        exists (select 1 from follows f where f.id = e.follow_id and f.basis_version = ${basisVersion}::bigint)
+        and not exists (select 1 from copy_executions o where o.follow_id = e.follow_id and o.id <> e.id and o.status = 'submitted')))
+    returning id`;
+  if (claimed.length === 0) {
+    const [now] = await sql<{ status: string }[]>`select status from copy_executions where id = ${ex.id}`;
+    if (now?.status !== 'awaiting_signature') throw new CopyError('not_awaiting', 'This trade was already submitted.');
+    await sql`update copy_executions set plan = null, updated_at = now() where id = ${ex.id} and status = 'awaiting_signature'`;
+    throw new CopyError('stale_plan', 'Another trade on this position went through after this one was prepared, so its profit share is out of date. Nothing was sent: prepare it again.');
+  }
   try {
     await sendRawTransaction(signedB64);
   } catch (err) {
@@ -171,7 +187,7 @@ export async function finalizeExecution(sql: Sql, executionId: string): Promise<
       await t`
         update follows set realized_pnl_usd = realized_pnl_usd + ${pnl},
           high_water_mark_usd = greatest(high_water_mark_usd, ${plan.fee.charged ? plan.hwmAfterUsd : 0}),
-          fees_paid_usd = fees_paid_usd + ${feeUsd}
+          fees_paid_usd = fees_paid_usd + ${feeUsd}, basis_version = basis_version + 1
         where id = ${ex.follow_id}`;
       await t`
         insert into follow_daily_pnl (follow_id, day, realized_pnl_usd, volume_usd)
