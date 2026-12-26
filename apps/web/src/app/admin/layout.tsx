@@ -6,7 +6,8 @@ import { shortAddress } from '@/lib/format';
 import { requireAdmin } from '@/server/data/admin';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Admin', robots: { index: false, follow: false } };
+// No page title: the 404 that non-admins see must not hint that this route exists.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 const NAV = [
   { href: '/admin', label: 'Overview' },
