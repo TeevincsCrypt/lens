@@ -264,4 +264,72 @@ describe.skipIf(!url)('copy pipeline (integration)', () => {
     const [f] = await sql<{ follower_id: string }[]>`select follower_id from follows where id = ${followId}`;
     expect(await getCreatorAnalytics(sql, f!.follower_id, {})).toBeNull();
   });
+
+  it('admin: only ADMIN_WALLETS are admins, and every admin figure matches the recorded rows', async () => {
+    const { isAdminWallet } = await import('@/lib/config');
+    const prev = process.env.ADMIN_WALLETS;
+    process.env.ADMIN_WALLETS = '';
+    expect(isAdminWallet(creator)).toBe(false);
+    process.env.ADMIN_WALLETS = `not-a-key, ${creator}`;
+    expect(isAdminWallet(creator)).toBe(true);
+    expect(isAdminWallet(followerAddr)).toBe(false);
+    expect(isAdminWallet('')).toBe(false);
+    process.env.ADMIN_WALLETS = prev;
+
+    const admin = await import('@/server/data/admin');
+    const [rec] = await sql<{ trades: number; volume: string; platform: string; creator_fees: string; paid: string; execs: number }[]>`
+      select (select count(*)::int from copy_executions where status = 'confirmed') as trades,
+             (select coalesce(sum(usd_value), 0) from copy_executions where status = 'confirmed') as volume,
+             (select coalesce(sum(usd_value), 0) from fee_ledger where role = 'platform') as platform,
+             (select coalesce(sum(usd_value), 0) from fee_ledger where role = 'creator') as creator_fees,
+             (select coalesce(sum(usd_value), 0) from fee_ledger where follow_id = ${followId}) as paid,
+             (select count(*)::int from copy_executions) as execs`;
+    expect(rec!.trades).toBeGreaterThan(0);
+    expect(Number(rec!.platform)).toBeGreaterThan(0);
+
+    const o = await admin.getAdminOverview(sql, '30d');
+    expect(o.totals).toMatchObject({ users: 2, newUsers: 2, creators: 1, trades: rec!.trades, periodTrades: rec!.trades });
+    expect(o.totals.volumeUsd).toBeCloseTo(Number(rec!.volume));
+    expect(o.totals.lensRevenueUsd).toBeCloseTo(Number(rec!.platform));
+    expect(o.totals.creatorPayoutsUsd).toBeCloseTo(Number(rec!.creator_fees));
+    expect(o.userSeries).toHaveLength(30);
+    expect(o.userSeries.at(-1)!.count).toBe(2);
+    expect(o.signups.reduce((t, b) => t + b.count, 0)).toBe(2);
+    expect(o.volume.reduce((t, b) => t + b.usd, 0)).toBeCloseTo(Number(rec!.volume));
+    expect(o.volume.reduce((t, b) => t + b.trades, 0)).toBe(rec!.trades);
+    expect(o.revenue.reduce((t, b) => t + b.usd, 0)).toBeCloseTo(Number(rec!.platform));
+    expect((await admin.getAdminOverview(sql, 'bogus')).range).toBe('30d');
+
+    const h = await admin.getAdminHealth(sql, '30d');
+    expect(h.outcomes.reduce((t, x) => t + x.count, 0)).toBe(rec!.execs);
+    expect(h.indexer.wallets).toBe(1);
+
+    const all = await admin.listAdminUsers(sql, {});
+    expect(all.total).toBe(2);
+    const found = await admin.listAdminUsers(sql, { q: followerAddr.slice(0, 6), sort: 'volume' });
+    expect(found.rows).toHaveLength(1);
+    const fu = found.rows[0]!;
+    expect(fu).toMatchObject({ wallet: followerAddr, trades: rec!.trades, follows: 0 });
+    expect(fu.feesPaidUsd).toBeCloseTo(Number(rec!.paid));
+    const cu = all.rows.find((r) => r.wallet === creator)!;
+    expect(cu.strategies).toBe(1);
+    expect(cu.earnedUsd).toBeCloseTo(Number(rec!.creator_fees));
+    // Search text is matched literally: LIKE wildcards don't match everything.
+    expect((await admin.listAdminUsers(sql, { q: '%' })).total).toBe(0);
+
+    const d = (await admin.getAdminUser(sql, fu.id))!;
+    expect(d.follows).toHaveLength(1);
+    expect(d.executions.length).toBe(rec!.execs);
+    expect(await admin.getAdminUser(sql, 'not-a-uuid')).toBeNull();
+    expect(await admin.getAdminUser(sql, '00000000-0000-4000-8000-000000000000')).toBeNull();
+
+    const conf = await admin.listExecutions(sql, { status: 'confirmed' });
+    expect(conf.rows.length).toBe(rec!.trades);
+    expect(conf.rows.every((r) => r.status === 'confirmed')).toBe(true);
+    expect((await admin.listExecutions(sql, { status: "x' or 1=1" })).status).toBe('all');
+
+    const strategies = await admin.listAdminStrategies(sql);
+    expect(strategies).toHaveLength(1);
+    expect(strategies[0]!.lensEarnedUsd).toBeCloseTo(Number(rec!.platform));
+  });
 });

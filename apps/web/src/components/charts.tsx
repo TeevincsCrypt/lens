@@ -112,12 +112,15 @@ export function StepLineChart({
   valueLabel,
   fmtX,
   fmtXLong,
+  headY = 'Followers',
 }: {
   points: Array<{ x: string; v: number }>;
   label: string;
   valueLabel: (v: number) => string;
   fmtX: (x: string) => string;
   fmtXLong: (x: string) => string;
+  /** Column name for the values in the data table. */
+  headY?: string;
 }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
@@ -187,7 +190,7 @@ export function StepLineChart({
           </Tooltip>
         )}
       </div>
-      <DataTable caption={label} head={['Day (UTC)', 'Followers']} rows={[...points].reverse().map((p) => [fmtXLong(p.x), String(p.v)])} />
+      <DataTable caption={label} head={['Day (UTC)', headY]} rows={[...points].reverse().map((p) => [fmtXLong(p.x), String(p.v)])} />
     </div>
   );
 }
@@ -201,7 +204,16 @@ export function BarChart({
   fmtXLong,
   detail,
   headX,
+  headY = 'Received',
+  integer = false,
+  fmtAxis,
 }: {
+  /** Shorter labels for the y-axis (defaults to fmtValue). */
+  fmtAxis?: (v: number) => string;
+  /** Column name for the values in the data table. */
+  headY?: string;
+  /** Values are counts: whole-number axis ticks. */
+  integer?: boolean;
   bars: Array<{ x: string; v: number; n: number }>;
   label: string;
   fmtValue: (v: number) => string;
@@ -213,7 +225,7 @@ export function BarChart({
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const n = bars.length;
-  const { max, step } = niceScale(Math.max(0, ...bars.map((b) => b.v)));
+  const { max, step } = niceScale(Math.max(0, ...bars.map((b) => b.v)), 4, integer);
   const plotW = width - PAD.left - PAD.right;
   const slot = plotW / Math.max(1, n);
   const bw = Math.max(2, Math.min(40, slot - 2)); // 2px surface gap between bars
@@ -235,7 +247,7 @@ export function BarChart({
     <div>
       <div ref={ref} className="relative">
         <svg width={width} height={H} role="group" aria-label={label} className="block">
-          <YAxis max={max} step={step} width={width} fmt={fmtValue} />
+          <YAxis max={max} step={step} width={width} fmt={fmtAxis ?? fmtValue} />
           {bars.map((b, i) => (
             <g
               key={b.x}
@@ -267,7 +279,7 @@ export function BarChart({
           </Tooltip>
         )}
       </div>
-      <DataTable caption={label} head={[headX, 'Received']} rows={[...bars].reverse().map((b) => [fmtXLong(b.x), `${fmtValue(b.v)} (${detail(b)})`])} />
+      <DataTable caption={label} head={[headX, headY]} rows={[...bars].reverse().map((b) => [fmtXLong(b.x), `${fmtValue(b.v)} (${detail(b)})`])} />
     </div>
   );
 }

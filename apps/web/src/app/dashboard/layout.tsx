@@ -7,6 +7,7 @@ import { Card, PageIntro, SectionTitle } from '@/components/ui';
 import { executionFeed } from '@/server/data/live';
 import { dashboardUser } from '@/server/data/page-context';
 import { getTradingSummary } from '@/server/data/trading';
+import { isAdminWallet } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     { href: '/dashboard/activity', label: 'Activity' },
     ...(earner.length ? [{ href: '/dashboard/earnings', label: 'Earnings' }] : []),
     { href: '/dashboard/settings', label: 'Settings' },
+    ...(isAdminWallet(ctx.wallet) ? [{ href: '/admin', label: 'Admin' }] : []),
   ];
 
   return shell(

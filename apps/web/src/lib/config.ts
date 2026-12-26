@@ -25,6 +25,27 @@ export function treasuryWallet(): string | null {
   }
 }
 
+/**
+ * Wallets allowed into /admin: ADMIN_WALLETS, a comma- or space-separated list of Solana
+ * addresses (public keys only). Invalid entries are ignored; unset means no one is an admin.
+ */
+export function adminWallets(): Set<string> {
+  const out = new Set<string>();
+  for (const part of (process.env.ADMIN_WALLETS ?? '').split(/[\s,]+/)) {
+    if (!part) continue;
+    try {
+      out.add(new PublicKey(part).toBase58());
+    } catch {
+      /* not a valid address: ignored */
+    }
+  }
+  return out;
+}
+
+export function isAdminWallet(wallet: string | null | undefined): boolean {
+  return Boolean(wallet) && adminWallets().has(wallet!);
+}
+
 /** Public base URL of this deployment (used for the Helius webhook target). */
 export function appUrl(): string | null {
   const explicit = process.env.APP_URL?.trim();

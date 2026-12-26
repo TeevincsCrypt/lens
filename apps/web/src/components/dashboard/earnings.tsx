@@ -4,44 +4,16 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { CreatorAnalytics, CreatorRange } from '@/server/data/creator';
 import { shortAddress, signClass, usd } from '@/lib/format';
+import { bucketHead, bucketLong as bucketLongOf, bucketShort as bucketShortOf, dateOf, dayLong, dayShort } from '@/lib/dates';
 import { BarChart, StepLineChart } from '../charts';
+import { FilterLinks } from '../filter-links';
 import { Card, Pill, SectionTitle, Stat, cx } from '../ui';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-// Dates are UTC calendar days, formatted by hand so server and browser render the same text.
-const parts = (isoDay: string) => {
-  const [y, m, d] = isoDay.split('-').map(Number);
-  return { y: y!, m: m! - 1, d: d! };
-};
-const dayShort = (x: string) => { const p = parts(x); return `${p.d} ${MONTHS[p.m]}`; };
-const dayLong = (x: string) => { const p = parts(x); return `${p.d} ${MONTHS[p.m]} ${p.y}`; };
-const dateOf = (ms: number) => dayLong(new Date(ms).toISOString().slice(0, 10));
-const axisUsd = (v: number) => (v >= 1000 ? `$${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k` : Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
 
 const RANGES: Array<{ value: CreatorRange; label: string }> = [
   { value: '30d', label: '30 days' },
   { value: '90d', label: '90 days' },
   { value: '1y', label: '1 year' },
 ];
-
-function FilterLinks<T extends string>({ label, options, value, href }: { label: string; options: Array<{ value: T; label: string }>; value: T; href: (v: T) => string }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
-      {options.map((o) => (
-        <Link
-          key={o.value}
-          href={href(o.value)}
-          scroll={false}
-          role="radio"
-          aria-checked={value === o.value}
-          className={cx('rounded-md px-3 py-1.5 text-xs font-medium transition-colors', value === o.value ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg')}
-        >
-          {o.label}
-        </Link>
-      ))}
-    </div>
-  );
-}
 
 const STATUS: Record<'active' | 'paused' | 'stopped', { label: string; tone: 'up' | 'warn' | 'neutral' }> = {
   active: { label: 'Copying', tone: 'up' },
@@ -60,9 +32,8 @@ export function EarningsSection({ data }: { data: CreatorAnalytics }) {
     const s = q.toString();
     return `/dashboard/earnings${s ? `?${s}` : ''}`;
   };
-  const bucketShort = (x: string) => (data.bucket === 'month' ? `${MONTHS[parts(x).m]} ’${String(parts(x).y).slice(2)}` : dayShort(x));
-  const bucketLong = (x: string) =>
-    data.bucket === 'month' ? `${MONTHS[parts(x).m]} ${parts(x).y}` : data.bucket === 'week' ? `Week of ${dayLong(x)}` : dayLong(x);
+  const bucketShort = bucketShortOf(data.bucket);
+  const bucketLong = bucketLongOf(data.bucket);
   const rangeLabel = RANGES.find((r) => r.value === data.range)!.label.toLowerCase();
   const multi = data.strategies.length > 1;
   const current = data.followers.filter((f) => f.status !== 'stopped');
@@ -126,7 +97,7 @@ export function EarningsSection({ data }: { data: CreatorAnalytics }) {
                 fmtX={bucketShort}
                 fmtXLong={bucketLong}
                 detail={(b) => `${b.n} payment${b.n === 1 ? '' : 's'}`}
-                headX={data.bucket === 'day' ? 'Day (UTC)' : data.bucket === 'week' ? 'Week (UTC)' : 'Month (UTC)'}
+                headX={bucketHead(data.bucket)}
               />
             </div>
           ) : (
