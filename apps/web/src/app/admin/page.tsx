@@ -1,16 +1,19 @@
 import Link from 'next/link';
+import { AdminLocked } from '@/components/admin/locked';
 import { AdminCharts } from '@/components/admin/charts';
 import { CountList, ExecutionTable, Panel, Wallet, label } from '@/components/admin/parts';
 import { FilterLinks } from '@/components/filter-links';
 import { Card, Stat } from '@/components/ui';
 import { dateTimeOf } from '@/lib/dates';
 import { signClass, usd } from '@/lib/format';
-import { ADMIN_RANGES, getAdminHealth, getAdminOverview, pickRange, recentExecutions, requireAdmin } from '@/server/data/admin';
+import { ADMIN_RANGES, getAdminHealth, getAdminOverview, pickRange, recentExecutions, adminAccess } from '@/server/data/admin';
 
 const num = (v: number) => v.toLocaleString('en-US');
 
 export default async function AdminOverviewPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
-  const { sql } = await requireAdmin();
+  const access = await adminAccess();
+  if (access.kind !== 'ok') return <AdminLocked signedInAs={access.signedInAs} />;
+  const { sql } = access;
   const { range: rangeParam } = await searchParams;
   const range = pickRange(rangeParam);
   const [data, health, recent] = await Promise.all([getAdminOverview(sql, range.value), getAdminHealth(sql, range.value), recentExecutions(sql, 12)]);

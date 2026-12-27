@@ -1,12 +1,15 @@
 import Link from 'next/link';
+import { AdminLocked } from '@/components/admin/locked';
 import { Panel, StatusPill, Table, Wallet, when } from '@/components/admin/parts';
 import { FilterLinks } from '@/components/filter-links';
 import { buttonSecondary, cx } from '@/components/ui';
 import { signClass, usd } from '@/lib/format';
-import { USER_SORTS, USERS_PER_PAGE, listAdminUsers, requireAdmin, type UserSort } from '@/server/data/admin';
+import { USER_SORTS, USERS_PER_PAGE, listAdminUsers, adminAccess, type UserSort } from '@/server/data/admin';
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string; sort?: string; page?: string }> }) {
-  const { sql } = await requireAdmin();
+  const access = await adminAccess();
+  if (access.kind !== 'ok') return <AdminLocked signedInAs={access.signedInAs} />;
+  const { sql } = access;
   const data = await listAdminUsers(sql, await searchParams);
   const href = (p: { sort?: UserSort; page?: number }) => {
     const q = new URLSearchParams();

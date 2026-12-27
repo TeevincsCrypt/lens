@@ -6,15 +6,20 @@ import { isAdminWallet } from '@/lib/config';
 import type { Bucket } from '@/lib/dates';
 import { dashboardUser } from './page-context';
 
+export type AdminAccess = { kind: 'ok'; sql: Sql; wallet: string } | { kind: 'locked'; signedInAs: string | null };
+
 /**
- * The signed-in admin, or a 404. Wallets listed in ADMIN_WALLETS only. Everyone else
- * (signed out included) gets the ordinary not-found page, so /admin doesn't reveal it exists.
- * Every admin page calls this itself; the layout's check alone is not relied on.
+ * Admin access, resolved once per request. Only wallets listed in ADMIN_WALLETS, proven by a
+ * signed-in session, get 'ok'. Everyone else (signed out, or signed in with another wallet)
+ * gets 'locked' and sees only a sign-in prompt, never any data. Every admin page checks this
+ * itself before querying; the layout's check alone is not relied on.
  */
-export const requireAdmin = cache(async (): Promise<{ sql: Sql; wallet: string }> => {
+export const adminAccess = cache(async (): Promise<AdminAccess> => {
   const ctx = await dashboardUser();
-  if (ctx.kind !== 'ok' || !isAdminWallet(ctx.wallet)) notFound();
-  return { sql: ctx.sql, wallet: ctx.wallet };
+  if (ctx.kind === 'unconfigured') notFound();
+  if (ctx.kind !== 'ok') return { kind: 'locked', signedInAs: null };
+  if (!isAdminWallet(ctx.wallet)) return { kind: 'locked', signedInAs: ctx.wallet };
+  return { kind: 'ok', sql: ctx.sql, wallet: ctx.wallet };
 });
 
 export type AdminRange = '7d' | '30d' | '90d' | '1y';

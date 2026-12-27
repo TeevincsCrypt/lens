@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { DashboardNav } from '@/components/dashboard/nav';
 import { PageIntro } from '@/components/ui';
 import { shortAddress } from '@/lib/format';
-import { requireAdmin } from '@/server/data/admin';
+import { AdminLocked } from '@/components/admin/locked';
+import { adminAccess } from '@/server/data/admin';
 
 export const dynamic = 'force-dynamic';
-// No page title: the 404 that non-admins see must not hint that this route exists.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 const NAV = [
@@ -17,7 +17,16 @@ const NAV = [
 ];
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const { wallet } = await requireAdmin();
+  const access = await adminAccess();
+  if (access.kind !== 'ok') {
+    // Pages render the same prompt; nothing below this point is rendered for non-admins.
+    return (
+      <div className="mx-auto max-w-7xl px-4 pb-10 pt-20 sm:px-6">
+        <AdminLocked signedInAs={access.signedInAs} />
+      </div>
+    );
+  }
+  const { wallet } = access;
   return (
     <div className="mx-auto max-w-7xl px-4 pb-10 pt-14 sm:px-6">
       <PageIntro

@@ -1,9 +1,12 @@
 import { ExecutionTable, Panel } from '@/components/admin/parts';
+import { AdminLocked } from '@/components/admin/locked';
 import { FilterLinks } from '@/components/filter-links';
-import { EXEC_FILTERS, SOURCE_FILTERS, listExecutions, requireAdmin, type ExecFilter, type SourceFilter } from '@/server/data/admin';
+import { EXEC_FILTERS, SOURCE_FILTERS, listExecutions, adminAccess, type ExecFilter, type SourceFilter } from '@/server/data/admin';
 
 export default async function AdminActivityPage({ searchParams }: { searchParams: Promise<{ status?: string; source?: string }> }) {
-  const { sql } = await requireAdmin();
+  const access = await adminAccess();
+  if (access.kind !== 'ok') return <AdminLocked signedInAs={access.signedInAs} />;
+  const { sql } = access;
   const data = await listExecutions(sql, await searchParams);
   const href = (p: { status?: ExecFilter; source?: SourceFilter }) => {
     const q = new URLSearchParams();

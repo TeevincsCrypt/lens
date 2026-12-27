@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { AdminLocked } from '@/components/admin/locked';
 import { Panel, StatusPill, Table, Wallet, label, when } from '@/components/admin/parts';
 import { Pill } from '@/components/ui';
 import { usd } from '@/lib/format';
-import { listAdminStrategies, requireAdmin } from '@/server/data/admin';
+import { listAdminStrategies, adminAccess } from '@/server/data/admin';
 
 const VERIFICATION: Record<string, { text: string; tone: 'up' | 'warn' | 'neutral' | 'down' }> = {
   verified: { text: 'Verified', tone: 'up' },
@@ -12,7 +13,9 @@ const VERIFICATION: Record<string, { text: string; tone: 'up' | 'warn' | 'neutra
 };
 
 export default async function AdminStrategiesPage() {
-  const { sql } = await requireAdmin();
+  const access = await adminAccess();
+  if (access.kind !== 'ok') return <AdminLocked signedInAs={access.signedInAs} />;
+  const { sql } = access;
   const rows = await listAdminStrategies(sql);
   const totals = rows.reduce((a, s) => ({ creator: a.creator + s.creatorEarnedUsd, lens: a.lens + s.lensEarnedUsd }), { creator: 0, lens: 0 });
 

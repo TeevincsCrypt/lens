@@ -1,13 +1,16 @@
 import Link from 'next/link';
+import { AdminLocked } from '@/components/admin/locked';
 import { notFound } from 'next/navigation';
 import { CountList, ExecutionTable, Panel, StatusPill, Table, Wallet, label, when } from '@/components/admin/parts';
 import { Card, Stat, cx } from '@/components/ui';
 import { dateTimeOf } from '@/lib/dates';
 import { signClass, usd } from '@/lib/format';
-import { getAdminUser, requireAdmin } from '@/server/data/admin';
+import { getAdminUser, adminAccess } from '@/server/data/admin';
 
 export default async function AdminUserPage({ params }: { params: Promise<{ id: string }> }) {
-  const { sql } = await requireAdmin();
+  const access = await adminAccess();
+  if (access.kind !== 'ok') return <AdminLocked signedInAs={access.signedInAs} />;
+  const { sql } = access;
   const { id } = await params;
   const d = await getAdminUser(sql, id);
   if (!d) notFound();
