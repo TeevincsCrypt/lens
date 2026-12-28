@@ -1,192 +1,213 @@
+<div align="center">
+
 # LENS
 
 **Every trade, in plain sight.**
 
-LENS is a social trading protocol on Solana. Traders with real on-chain histories publish
-strategies. Followers review the full record and mirror eligible **spot** trades from their
-own wallet, with their own sizing and their own risk limits.
+Copy trading on Solana, built on records anyone can check.
 
 [Website](https://lenstrade.vercel.app) · [Whitepaper](https://lenstrade.vercel.app/whitepaper) · [Methodology](https://lenstrade.vercel.app/methodology) · [Roadmap](docs/ROADMAP.md)
 
-> **Status: pre-launch, not audited.** Assisted copy trading works end to end: creator
-> wallets are indexed from the chain, records are verified, copies are sized to each
-> follower's limits, and followers sign their own Jupiter swaps. The copy and fee logic runs
-> off-chain and has **not been audited**. It has not yet been validated against real mainnet
-> wallets at scale. There is no demo data: every page shows real data or an empty state.
+</div>
 
 ---
 
-## Contents
+## What is LENS?
 
-- [What LENS does](#what-lens-does)
-- [How a copy trade works](#how-a-copy-trade-works)
-- [Principles](#principles)
-- [Repository layout](#repository-layout)
-- [Run it locally](#run-it-locally)
-- [Environment variables](#environment-variables)
-- [Tests](#tests)
-- [Deployment](#deployment)
-- [Documentation](#documentation)
+LENS lets you find Solana traders with a **real, verifiable trading history** and copy their
+spot trades **from your own wallet**, with your own amounts and your own limits.
+
+- **For followers:** see a trader's full on-chain record, including the losses, before you
+  follow. Every copied trade is sized to your budget, checked against your limits, and signed
+  by you.
+- **For creators:** list your wallet, let your record speak for itself, and earn a share of
+  the profit your followers make.
+
+> [!IMPORTANT]
+> **LENS is pre-launch and has not been audited.** Copy trading works end to end, but the
+> copy and fee logic runs on LENS's servers (off-chain) and has not had a security audit or
+> been tested against real wallets at scale. There is no demo data: every page shows real data
+> or an empty state.
 
 ---
 
-## What LENS does
+## How it works
+
+```
+Creator trades ─► LENS detects it ─► Copy sized for you ─► You sign ─► Recorded
+```
+
+1. **A creator lists their wallet.** LENS reads up to a year of its history from Solana and
+   works out the record: profit and loss, return, worst drawdown, win rate and more.
+2. **The creator makes a trade.** LENS picks it up (within seconds when real-time detection
+   is switched on) and double-checks it against the chain before recording it.
+3. **LENS prepares your copy.** It is sized to your allocation and checked against your risk
+   limits. If a copy can't run, you're told why.
+4. **You review and sign it** in your own wallet. The swap goes through Jupiter, within your
+   slippage limit. Unsigned copies expire after 5 minutes.
+5. **LENS records the result:** your position, your profit or loss, and any fee.
+
+**You are always in control.** Nothing trades without your signature. Automated trading is not
+built, and will only ever ship with a limited, revocable permission and after an external audit.
+
+---
+
+## Features
 
 | Feature | What it does |
 |---|---|
-| **Verified records** | Indexes a creator's wallet from Solana and computes PnL, return, drawdown, win rate, hold time and concentration. Incomplete data is labelled, never hidden. |
-| **Marketplace** | Ranks strategies by a consistency score, never by total profit alone. Every strategy has a risk label. |
-| **Mirror** | Copies a creator's spot trades into the follower's wallet, sized to their allocation and checked against their limits. |
-| **LENS Risk** | Caps trade size, daily loss, allocation, per-token exposure, slippage, liquidity and drawdown. **Pause trading**, **Stop all** and **Resume** controls sit on every dashboard page. Lists and revokes token approvals other apps hold. |
-| **LENS Exit** | Take profit, stop loss, trailing stop, laddered take profit and gradual exits. Works on mirrored positions, intent buys or the user's own holdings. |
-| **LENS Intent** | Buys or sells when a price is reached, at a set time, or on a daily, weekly or monthly schedule. Optional price and liquidity conditions. |
-| **Creator earnings** | Creators see their followers, how those followers are doing, and how followers and earnings change over time. |
-| **Admin dashboard** | A private `/admin` page for the wallets in `ADMIN_WALLETS`: users, strategies, volume, revenue and execution health. |
-
-### Fees
-
-When a follower sells a copied position at a profit, the profit share is paid inside the
-same transaction they sign:
-
-- **0.7%** of realized profit goes to the creator.
-- **0.3%** of realized profit goes to LENS.
-
-Nothing is charged on losses. A **high-water mark** per follow means past losses must be
-recovered before anything is charged again, and the same profit is never charged twice.
-Details: [`docs/BUSINESS.md`](docs/BUSINESS.md).
-
-### Execution is assisted
-
-Every trade waits for the user's signature in their own wallet. A copy, triggered exit or
-intent prepares one swap, which expires after 5 minutes if it isn't signed. Nothing runs
-unattended. Automated execution is not built, and will only ship with a scoped, revocable
-permission and after an external audit.
+| **Verified records** | Every number comes from the trader's actual on-chain history. Incomplete data is clearly labelled. |
+| **Fair rankings** | Strategies are ranked by consistency, never by total profit alone. Each one has a low, medium or high risk label. |
+| **Mirror** | Copy a creator's trades automatically sized to your budget. You sign each one. |
+| **Risk controls** | Set limits on trade size, daily loss, allocation, per-token exposure, slippage and drawdown. Pause or stop everything with one click. |
+| **Exits** | Take profit, stop loss, trailing stop, and step-by-step exits on your positions. |
+| **Intents** | Buy or sell at a target price, at a set time, or on a regular schedule. |
+| **Creator dashboard** | See your followers, how they're doing, and how your followers and earnings grow over time. |
+| **Admin dashboard** | A private page for the LENS team: users, strategies, volume, revenue and system health. |
 
 ---
 
-## How a copy trade works
+## Fees
 
-1. **Listing.** A creator signs in with their wallet and lists it. LENS backfills up to
-   3,000 transactions or 365 days. It classifies each one and prices swaps at trade time,
-   using the stablecoin leg or SOL via Pyth. Then it computes the metrics. Performance stays
-   hidden until indexing finishes.
-2. **Detection.** New creator swaps arrive through a Helius webhook, the dashboard poll or
-   the daily cron. Each signature is re-fetched from LENS's own RPC before it is recorded.
-3. **Sizing.** Each active follow gets a copy sized by the `@lens/core` rules and the
-   follower's on-chain balances. If it can't run, it's recorded as a skip with the reason.
-4. **Review & sign.** LENS gets a Jupiter quote within the follower's slippage limit and
-   adds the profit-share transfers for profitable sells. It simulates the swap and returns
-   an unsigned v0 transaction.
-5. **Settlement.** The signed transaction is accepted only if it matches the prepared plan
-   (compute-budget changes excepted). It is then broadcast, confirmed and booked: position,
-   realized PnL, high-water mark and fee ledger.
+LENS only earns when **you** make money. When you sell a copied trade at a profit:
 
----
+| Who | Share of your profit |
+|---|---|
+| The creator you copied | **0.7%** |
+| LENS | **0.3%** |
 
-## Principles
+**Example:** you buy $100 of a token and sell it for $150. Your profit is $50, so $0.35
+goes to the creator and $0.15 to LENS. That is paid inside the same transaction you sign,
+so you see it before approving.
 
-- LENS never asks for seed phrases or private keys.
-- Funds stay in the user's wallet. No vaults and no pooled funds.
-- Solana spot tokens only. No leverage, perps, margin, lending or prediction markets.
-- Performance comes from on-chain data only. Nothing is estimated or invented.
-- Off-chain components are described as off-chain.
-- There is no LENS token.
+- **No fee on losing trades.** No subscription.
+- **Losses come first.** If you're down, you must win that back before any fee is charged
+  again (a "high-water mark").
+- **The same profit is never charged twice.**
+
+Full rules: [`docs/BUSINESS.md`](docs/BUSINESS.md).
 
 ---
 
-## Repository layout
+## Our principles
+
+- 🔑 **LENS never asks for your seed phrase or private key.** Anyone who does is not LENS.
+- 👛 **Your money stays in your wallet.** No vaults, no pooled funds.
+- 🪙 **Solana spot tokens only.** No leverage, perps, margin, lending or prediction markets.
+- 📊 **Real data only.** Nothing is estimated, invented or cherry-picked.
+- 🔍 **Honest about what runs where.** Off-chain parts are called off-chain.
+- 🚫 **There is no LENS token.** If you see one, it's a scam.
+
+---
+
+## For developers
+
+<details open>
+<summary><b>Project structure</b></summary>
 
 ```
-apps/web         Next.js app: marketplace, strategy pages, follow flow, dashboard,
-                 creator tools, admin, whitepaper, Sign-In With Solana, API routes
-packages/core    Pure TypeScript domain engine: swap classification, FIFO PnL,
-                 time-weighted return, sizing, risk rules, exits, intents, scoring
-packages/db      PostgreSQL schema (SQL migrations), migration runner, query helpers
-docs             Architecture, indexing, execution, metrics, security, business model
-brand            Logo files and social assets
+apps/web         The website and API (Next.js)
+packages/core    Trading logic: reading swaps, profit and loss, sizing, risk rules,
+                 exits, intents, scoring. Pure TypeScript, fully unit-tested.
+packages/db      Database schema, migrations and query helpers (PostgreSQL)
+docs             Design documents: architecture, indexing, metrics, security, fees
+brand            Logos and social images
 ```
 
-**Stack:** pnpm workspaces · Next.js 16 (App Router) · React 19 · Tailwind CSS v4 ·
-PostgreSQL (Supabase in production) · Solana web3.js and Wallet Adapter · Jupiter · Pyth ·
-Helius · Vitest.
+**Built with:** Next.js 16 · React 19 · Tailwind CSS v4 · PostgreSQL (Supabase) ·
+Solana web3.js · Jupiter · Pyth · Helius · Vitest · pnpm
 
----
+</details>
 
-## Run it locally
+<details open>
+<summary><b>Run it locally</b></summary>
 
-**Requirements:** Node.js 20.18 or newer, pnpm 10, and a PostgreSQL database.
+You need **Node.js 20.18+**, **pnpm 10** and a **PostgreSQL** database.
 
 ```bash
 pnpm install
-cp .env.example apps/web/.env.local   # then fill in the required variables below
-pnpm db:migrate                        # reads DATABASE_URL_DIRECT, or DATABASE_URL
-pnpm dev                               # http://localhost:3000
+cp .env.example apps/web/.env.local    # fill in the required values (see below)
+pnpm db:migrate                         # set up the database
+pnpm dev                                # open http://localhost:3000
 ```
 
-Without a `DATABASE_URL`, the app still runs, and every page shows a "not configured"
-empty state.
+No database yet? The app still runs and shows a "not configured" message on each page.
 
----
+</details>
 
-## Environment variables
+<details open>
+<summary><b>Environment variables</b></summary>
 
-All variables are documented in [`.env.example`](.env.example), including where to get each
-value. Only variables starting with `NEXT_PUBLIC_` reach the browser. Never commit real values.
+Every variable is explained in [`.env.example`](.env.example), including where to get it.
+Never commit real values. Only variables starting with `NEXT_PUBLIC_` are visible in the browser.
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `DATABASE_URL` | Yes | Postgres connection. On Supabase, use the transaction pooler (port 6543). |
-| `DATABASE_URL_DIRECT` | For migrations | Session connection (port 5432) used to run migrations. |
-| `SESSION_SECRET` | Yes | Signs session cookies and sign-in challenges. At least 32 characters. |
-| `LENS_TREASURY_WALLET` | Yes | Public address that receives the 0.3% LENS share. Following is disabled until it is set. |
-| `SOLANA_RPC_URL` | Yes | Private server-side RPC for indexing and building transactions. |
-| `CRON_SECRET` | Yes | Protects `/api/cron/sync` and `/api/cron/monitor`. |
-| `ADMIN_WALLETS` | No | Comma-separated wallet addresses allowed into `/admin`. Leave empty to disable it. |
-| `HELIUS_API_KEY` | Recommended | Registers creator wallets on a webhook so new swaps arrive in seconds. |
-| `HELIUS_WEBHOOK_SECRET` | With Helius | Shared secret that authenticates webhook calls. |
-| `JUPITER_API_URL`, `JUPITER_API_KEY` | No | Jupiter paid tier. The free tier needs neither. |
-| `DATABASE_POOL_MAX` | No | Database connections per server instance. Keep it low on serverless. |
-| `NEXT_PUBLIC_SOLANA_RPC_URL` | No | RPC used by the browser wallet. Visible to users. |
-| `NEXT_PUBLIC_SOLANA_CLUSTER` | No | `mainnet` or `devnet`, written into the sign-in message. |
+**Required**
 
----
+| Variable | What it's for |
+|---|---|
+| `DATABASE_URL` | Database connection. On Supabase, use the transaction pooler (port 6543). |
+| `SESSION_SECRET` | Secures sign-in sessions. Any random string of 32+ characters. |
+| `LENS_TREASURY_WALLET` | Public wallet address that receives the 0.3% LENS share. |
+| `SOLANA_RPC_URL` | Private Solana connection used by the server, for example from Helius. |
+| `CRON_SECRET` | Protects the scheduled background jobs. |
 
-## Tests
+**Recommended or optional**
+
+| Variable | What it's for |
+|---|---|
+| `DATABASE_URL_DIRECT` | Direct database connection for migrations (Supabase session pooler, port 5432). |
+| `HELIUS_API_KEY` | Detects creators' new trades within seconds. Without it, checks are slower. |
+| `HELIUS_WEBHOOK_SECRET` | Verifies that trade notifications really come from Helius. |
+| `ADMIN_WALLETS` | Wallet addresses allowed into `/admin`, separated by commas. |
+| `JUPITER_API_URL`, `JUPITER_API_KEY` | Only for Jupiter's paid tier. The free tier needs neither. |
+| `DATABASE_POOL_MAX` | Maximum database connections per server instance. |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` | Solana connection used by the browser wallet. |
+| `NEXT_PUBLIC_SOLANA_CLUSTER` | `mainnet` or `devnet`. |
+
+</details>
+
+<details open>
+<summary><b>Tests</b></summary>
 
 ```bash
-pnpm test                                   # unit tests (database tests are skipped)
-TEST_DATABASE_URL=postgres://… pnpm test    # adds Postgres integration tests: copy pipeline,
-                                            # fees, risk, exits, intents, admin
-pnpm typecheck
-pnpm build
-BASE=http://localhost:3000 node apps/web/test/e2e-auth.mjs   # sign-in, listing and follow guards, against a running server
+pnpm test                                   # unit tests
+TEST_DATABASE_URL=postgres://… pnpm test    # unit + database tests
+pnpm typecheck                              # type check every package
+pnpm build                                  # production build
 ```
 
-Integration tests run against a fake chain (`apps/web/test/fake-chain.ts`). They never touch
-mainnet.
+The database tests cover copying, fees, risk, exits, intents and admin. They use a simulated
+blockchain, so they never touch real funds.
 
----
+To check sign-in and access rules against a running server:
 
-## Deployment
+```bash
+BASE=http://localhost:3000 node apps/web/test/e2e-auth.mjs
+```
 
-### Web: Vercel
+</details>
 
-- Set the project's root directory to `apps/web`.
-- Add the environment variables from [`.env.example`](.env.example).
-- Each build runs pending database migrations first, then `next build`. Migrations are
-  skipped when no database is configured, for example on previews.
-- `apps/web/vercel.json` schedules the daily sync (`/api/cron/sync`).
+<details open>
+<summary><b>Deploy</b></summary>
 
-### Database: Supabase
+**Website: Vercel**
 
-- Use the **transaction pooler** string (port 6543) as `DATABASE_URL`.
-- Use the **session pooler** string (port 5432) as `DATABASE_URL_DIRECT`.
+1. Import the repository and set the root directory to `apps/web`.
+2. Add the environment variables above.
+3. Deploy. Each build updates the database automatically before building the site.
 
-### Minute-level monitor (optional)
+A daily background sync is already scheduled in `apps/web/vercel.json`.
 
-Exits and intents are checked by the open dashboard (every 15 seconds) and by the daily sync.
-To check them every minute while the dashboard is closed, schedule `/api/cron/monitor` from
-Supabase:
+**Database: Supabase**
+
+Use the **transaction pooler** link (port 6543) for `DATABASE_URL`, and the **session pooler**
+link (port 5432) for `DATABASE_URL_DIRECT`.
+
+**Optional: check exits and intents every minute**
+
+By default, exits and intents are checked while the dashboard is open (every 15 seconds) and
+once a day. To check every minute even when nobody has the dashboard open, run this once in the
+Supabase SQL editor:
 
 ```sql
 create extension if not exists pg_cron;
@@ -199,29 +220,31 @@ select cron.schedule('lens-monitor', '* * * * *', $$
 $$);
 ```
 
-Keep the secret out of the repository. Paste it into the Supabase SQL editor, or store it in
-Supabase Vault and read it with `vault.decrypted_secrets`.
+Replace `<your-domain>` and `<CRON_SECRET>` with your own values. Never commit the secret.
 
----
+</details>
 
-## Documentation
+<details open>
+<summary><b>Documentation</b></summary>
 
-| Document | Covers |
+| Document | What's inside |
 |---|---|
-| [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System overview and how the parts fit together |
-| [`INDEXING.md`](docs/INDEXING.md) | Backfill, live ingestion, classification and pricing |
-| [`METRICS.md`](docs/METRICS.md) | How every metric, risk label and the consistency score is computed |
-| [`EXECUTION.md`](docs/EXECUTION.md) | Copy execution and the authorization model |
-| [`RISK_EXIT_INTENT.md`](docs/RISK_EXIT_INTENT.md) | Design of LENS Risk, Exit and Intent |
-| [`BUSINESS.md`](docs/BUSINESS.md) | Profit share, high-water mark and fee ledger |
-| [`SECURITY.md`](docs/SECURITY.md) | Threat model and security controls |
-| [`DATABASE.md`](docs/DATABASE.md) | Schema notes |
-| [`PROGRAM.md`](docs/PROGRAM.md) | Planned on-chain program (not built; audit required first) |
-| [`ROADMAP.md`](docs/ROADMAP.md) | Milestones, current status and known limitations |
+| [Architecture](docs/ARCHITECTURE.md) | How the system fits together |
+| [Indexing](docs/INDEXING.md) | How trades are read from Solana and priced |
+| [Metrics](docs/METRICS.md) | How every number, risk label and ranking is calculated |
+| [Execution](docs/EXECUTION.md) | How copies are sized, built and signed |
+| [Risk, Exit & Intent](docs/RISK_EXIT_INTENT.md) | Design of the risk, exit and intent tools |
+| [Business model](docs/BUSINESS.md) | Fees, high-water mark and the fee ledger |
+| [Security](docs/SECURITY.md) | Threats and how LENS defends against them |
+| [Database](docs/DATABASE.md) | Database schema notes |
+| [On-chain program](docs/PROGRAM.md) | Planned on-chain program (not built yet; audit required first) |
+| [Roadmap](docs/ROADMAP.md) | What's done, what's next, and known limitations |
+
+</details>
 
 ---
 
-*LENS is software for discovering and mirroring Solana spot trades. It is not investment
-advice and does not manage pooled funds. Copy trading carries substantial risk: you can lose
-some or all of the capital you allocate. Past performance does not predict future results.
-Risk controls reduce specific risks; they are not guarantees against loss.*
+<sub>LENS is software for discovering and copying Solana spot trades. It is not investment
+advice and does not manage pooled funds. Copy trading is risky: you can lose some or all of the
+money you allocate. Past performance does not predict future results. Risk controls reduce
+specific risks; they do not guarantee against losses.</sub>
